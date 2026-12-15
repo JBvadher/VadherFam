@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Vadher Parivar Directory - API (Lambda), data (DynamoDB) and SMS login codes (SNS), in ap-south-1.
+
+Parameters:
+  AllowedOrigin:
+    Type: String
+    Description: The website's address allowed by CORS, e.g. https://main.d1234abcd.amplifyapp.com (no trailing slash)
+  AdminPhones:
+    Type: String
+    Default: ""
+    Description: Comma-separated admin mobile numbers with country code, e.g. 9198xxxxxxxx (kept out of the public repo)
+  SmsSenderId:
+    Type: String
+    Default: ""
+    Description: DLT-registered 6-letter sender ID (header) for India
+  DltEntityId:
+    Type: String
+    Default: ""
+    Description: DLT principal entity ID
+  DltTemplateId:
+    Type: String
+    Default: ""
+    Description: DLT content template ID of the OTP message
+  SmsTemplate:
+    Type: String
+    Default: "{code} is your Vadher Parivar login code. It expires in 10 minutes."
+    Description: OTP text exactly as approved on DLT, with {code} where the code goes
+  SmsDryRun:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: true = log codes instead of sending SMS (testing only)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    CodeUri: src/
+    MemorySize: 512
+    Timeout: 15
+    Environment:
+      Variables:
+        DIRECTORY_TABLE: !Ref DirectoryTable
+        APP_TABLE: !Ref AppTable
+        ADMIN_PHONES: !Ref AdminPhones
+        SMS_SENDER_ID: !Ref SmsSenderId
+        DLT_ENTITY_ID: !Ref DltEntityId
+        DLT_TEMPLATE_ID: !Ref DltTemplateId
+        SMS_TEMPLATE: !Ref SmsTemplate
+        SMS_DRY_RUN: !Ref SmsDryRun
+        LOG_LEVEL: INFO
+
+Resources:
+  # People, households, places, phone numbers and profession words. Written only by scripts/import_directory.py.
+  DirectoryTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  # Logins (members), sessions, one-time codes, rate limits and the activity log. Short-lived rows expire via TTL.
+  AppTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type, authorization]
+        MaxAge: 3600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.api.handler
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref DirectoryTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref AppTable }
+        - Statement:
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: "*"   # SMS to a phone number has no topic ARN
+      Events:
+        Api:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: "/api/{proxy+}", Method: ANY }
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ApiFunction}"
+      RetentionInDays: 30
+
+Outputs:
+  ApiUrl:
+    Description: Set this as NEXT_PUBLIC_API_URL in Amplify
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  DirectoryTableName:
+    Description: Pass to scripts/import_directory.py --table
+    Value: !Ref DirectoryTable
+  AppTableName:
+    Value: !Ref AppTable

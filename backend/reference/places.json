@@ -1,0 +1,11 @@
+[
+  {"id": "bhupgadh", "name_gu": "ભુપગઢ", "name_en": "Bhupgadh", "kind": "village", "district": "Rajkot", "state": "Gujarat", "country": "India", "lat": 22.15, "lng": 71.04, "approximate": true},
+  {"id": "aniyara", "name_gu": "અણીયારા", "name_en": "Aniyara", "kind": "village", "district": "Rajkot", "state": "Gujarat", "country": "India", "lat": null, "lng": null, "approximate": true},
+  {"id": "bhadui", "name_gu": "ભાડુઈ", "name_en": "Bhadui", "kind": "village", "district": null, "state": "Gujarat", "country": "India", "lat": null, "lng": null, "approximate": true},
+  {"id": "rajkot", "name_gu": "રાજકોટ", "name_en": "Rajkot", "kind": "city", "district": "Rajkot", "state": "Gujarat", "country": "India", "lat": 22.3039, "lng": 70.8022, "approximate": false},
+  {"id": "anand", "name_gu": "આણંદ", "name_en": "Anand", "kind": "city", "district": "Anand", "state": "Gujarat", "country": "India", "lat": 22.5645, "lng": 72.9289, "approximate": false},
+  {"id": "vallabh-vidyanagar", "name_gu": "વલ્લભ વિદ્યાનગર", "name_en": "Vallabh Vidyanagar", "kind": "town", "district": "Anand", "state": "Gujarat", "country": "India", "lat": 22.5388, "lng": 72.9238, "approximate": false},
+  {"id": "karamsad", "name_gu": "કરમસદ", "name_en": "Karamsad", "kind": "town", "district": "Anand", "state": "Gujarat", "country": "India", "lat": 22.5424, "lng": 72.905, "approximate": false},
+  {"id": "mogri", "name_gu": "મોગરી", "name_en": "Mogri", "kind": "village", "district": "Anand", "state": "Gujarat", "country": "India", "lat": 22.58, "lng": 72.955, "approximate": true},
+  {"id": "nadiad", "name_gu": "નડીયાદ", "name_en": "Nadiad", "kind": "city", "district": "Kheda", "state": "Gujarat", "country": "India", "lat": 22.6916, "lng": 72.8634, "approximate": false}
+]

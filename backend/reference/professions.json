@@ -1,0 +1,17 @@
+[
+  {"code": "ca", "label_en": "Chartered Accountant", "label_gu": "સી.એ.", "synonyms": ["ca", "c.a.", "chartered", "સી.એ", "સીએ", "ચાર્ટર્ડ", "articleship", "આર્ટિકલ"]},
+  {"code": "accountant", "label_en": "Accountant", "label_gu": "એકાઉન્ટન્ટ", "synonyms": ["accountant", "accounts", "એકાઉન્ટ", "હિસાબ"]},
+  {"code": "doctor", "label_en": "Doctor", "label_gu": "ડોક્ટર", "synonyms": ["doctor", "dr.", "mbbs", "md", "bams", "bhms", "bds", "dentist", "ડોકટર", "ડૉક્ટર", "ડોક્ટર", "વેટરનરી", "bvsc", "veterinary", "physio"]},
+  {"code": "engineer", "label_en": "Engineer", "label_gu": "એન્જિનિયર", "synonyms": ["engineer", "engineering", "b.e.", "b.tech", "be", "btech", "diploma", "એન્જી", "એન્જિનિયર", "ઈજનેર", "com. eng"]},
+  {"code": "lawyer", "label_en": "Lawyer", "label_gu": "વકીલ", "synonyms": ["lawyer", "advocate", "llb", "વકીલ", "એડવોકેટ"]},
+  {"code": "teacher", "label_en": "Teacher", "label_gu": "શિક્ષક", "synonyms": ["teacher", "ptc", "b.ed", "bed", "શિક્ષક", "શિક્ષિકા", "ટીચર"]},
+  {"code": "farming", "label_en": "Farming", "label_gu": "ખેતી", "synonyms": ["farming", "farmer", "agriculture", "ખેતી", "ખેતીકામ"]},
+  {"code": "borewell", "label_en": "Borewell", "label_gu": "બોરવેલ", "synonyms": ["borewell", "boring", "drilling", "બોરવેલ", "બોરિંગ", "બોરીંગ"]},
+  {"code": "driver", "label_en": "Driving / transport", "label_gu": "ડ્રાઈવિંગ", "synonyms": ["driver", "driving", "transport", "ડ્રાઈવિંગ", "ડ્રાઈવર", "ટ્રાન્સપોર્ટ"]},
+  {"code": "designer", "label_en": "Designer", "label_gu": "ડિઝાઈનર", "synonyms": ["designer", "design", "b.des", "ડિઝાઈન", "ડીઝાઈન"]},
+  {"code": "it", "label_en": "IT / computers", "label_gu": "આઈ.ટી.", "synonyms": ["it", "software", "computer", "bca", "mca", "કોમ્પ્યુટર", "સોફ્ટવેર"]},
+  {"code": "business", "label_en": "Business", "label_gu": "વ્યવસાય", "synonyms": ["business", "shop", "trader", "enterprise", "industries", "વેપાર", "દુકાન", "એન્ટરપ્રાઈઝ", "ઈન્ડસ્ટ્રીઝ"]},
+  {"code": "service", "label_en": "Job / service", "label_gu": "નોકરી", "synonyms": ["job", "service", "employee", "નોકરી", "જોબ", "સર્વિસ"]},
+  {"code": "contractor", "label_en": "Contractor", "label_gu": "કોન્ટ્રાક્ટર", "synonyms": ["contractor", "construction", "કોન્ટ્રાક્ટર", "બાંધકામ", "સેન્ટીંગ"]},
+  {"code": "iti", "label_en": "ITI / technician", "label_gu": "આઈ.ટી.આઈ.", "synonyms": ["iti", "i.t.i", "technician", "electrician", "આઈ.ટી.આઈ", "ઈલેક્ટ્રીશીયન", "વેલ્ડીંગ", "મિકેનીક"]}
+]
