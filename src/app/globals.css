@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+:root {
+  --brand: #c2410c;
+}
+
+.leaflet-container {
+  font: inherit;
+}
