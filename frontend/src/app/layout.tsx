@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Gujarati, Noto_Serif_Gujarati } from "next/font/google";
+// Fonts are bundled from npm (no download from Google at build time).
+import "@fontsource/noto-sans-gujarati/400.css";
+import "@fontsource/noto-sans-gujarati/600.css";
+import "@fontsource/noto-sans-gujarati/700.css";
+import "@fontsource/noto-serif-gujarati/500.css";
+import "@fontsource/noto-serif-gujarati/700.css";
 import "./globals.css";
 import Nav from "@/components/Nav";
 
-const sans = Noto_Sans_Gujarati({ subsets: ["gujarati", "latin"], weight: ["400", "600", "700"], variable: "--font-sans-gu" });
-const serif = Noto_Serif_Gujarati({ subsets: ["gujarati", "latin"], weight: ["500", "700"], variable: "--font-serif-gu" });
 
 const api = process.env.NEXT_PUBLIC_API_URL || "";
 
@@ -33,7 +36,7 @@ const csp = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="gu" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="gu">
       <head>
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={csp} />}
       </head>

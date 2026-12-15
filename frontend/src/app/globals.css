@@ -16,8 +16,8 @@
   --color-gold-700: #8a6a26;
   --color-ink: #2a211b;
   --color-muted: #6f6257;
-  --font-serif: var(--font-serif-gu), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-sans-gu), system-ui, sans-serif;
+  --font-serif: "Noto Serif Gujarati", Georgia, "Times New Roman", serif;
+  --font-sans: "Noto Sans Gujarati", system-ui, sans-serif;
 }
 
 body {
