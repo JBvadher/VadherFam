@@ -10,19 +10,20 @@ import InviteButton from "@/components/InviteButton";
 import PhoneInput, { toE164 } from "@/components/PhoneInput";
 import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Spinner, Title } from "@/components/ui";
 
-type Event = { at: string; phone: string; action: string; target?: string };
-type Tab = "requests" | "members" | "invite" | "activity";
+type Event = { at: string; phone: string; name?: string; action: string; target?: string; detail?: string };
+type Feedback = { id: string; at: string; kind: string; text: string; phone: string; person_id?: string | null; person_name?: string | null; status: string };
+type Tab = "requests" | "members" | "invite" | "inbox" | "activity";
 
 export default function AdminPage() {
   const { ok, member: me } = useRequireMember(ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>("requests");
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [events, setEvents] = useState<Event[]>([]);
+  const [inbox, setInbox] = useState<Feedback[]>([]);
   const [msg, setMsg] = useState("");
 
   const load = useCallback(() => {
     api<{ members: Member[] }>("/api/admin/members").then((r) => setMembers(r.members)).catch(handleAuthError);
-    api<{ events: Event[] }>("/api/admin/audit").then((r) => setEvents(r.events)).catch(handleAuthError);
+    api<{ items: Feedback[] }>("/api/admin/feedback").then((r) => setInbox(r.items)).catch(handleAuthError);
   }, []);
   useEffect(() => {
     if (ok) load();
@@ -47,17 +48,27 @@ export default function AdminPage() {
   }
 
   const pending = members.filter((m) => m.role === "pending");
+  const open = inbox.filter((f) => f.status === "open");
   const tabs: [Tab, string][] = [
     ["requests", `Requests (${pending.length})`],
     ["members", `Members (${members.length})`],
     ["invite", "Send a form"],
+    ["inbox", `Messages (${open.length})`],
     ["activity", "Activity"],
   ];
+  async function done(id: string) {
+    await api("/api/admin/feedback/done", { body: { id } }).catch((e) => setMsg(e.message));
+    load();
+  }
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <Title gu="એડમિન" en="Admin" sub={`You are logged in as ${ROLE_LABEL[me.role]}. See the Rules page for what each role may do.`} />
+        {me.role === "superadmin" ? (
+          <Title gu="સુપર એડમિન" en="Super admin" sub="You can do everything here, including making and removing admins." />
+        ) : (
+          <Title gu="એડમિન" en="Admin" sub="Approve and help members. See FAQ & rules (bottom of the page) for what each role may do." />
+        )}
         <LinkButton href="/edit/?new=1" kind="gold">+ Add a new family</LinkButton>
       </div>
       <div className="flex flex-wrap gap-1 rounded-lg bg-gold-100 p-1 text-sm font-semibold">
@@ -75,6 +86,25 @@ export default function AdminPage() {
           {pending.map((m) => (
             <Request key={m.phone} m={m} onApprove={(pid) => (pid ? link(m.phone, pid) : Promise.resolve()).then(() => setRole(m.phone, "member"))} onBlock={() => setRole(m.phone, "blocked")} />
           ))}
+          {members.filter((m) => m.role !== "pending" && !m.person_id && m.suggestion?.person_id).length > 0 && (
+            <Card>
+              <Heading>Members not linked to their entry yet</Heading>
+              <ul className="divide-y divide-gold-100 text-sm">
+                {members
+                  .filter((m) => m.role !== "pending" && !m.person_id && m.suggestion?.person_id)
+                  .map((m) => (
+                    <li key={m.phone} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span>
+                        <b>{m.display_name || showPhone("+" + m.phone)}</b> looks like <b>{m.suggestion?.person_name}</b> ({m.suggestion?.how})
+                      </span>
+                      <Button kind="outline" onClick={() => link(m.phone, m.suggestion!.person_id!)}>
+                        Link
+                      </Button>
+                    </li>
+                  ))}
+              </ul>
+            </Card>
+          )}
         </div>
       )}
 
@@ -90,29 +120,118 @@ export default function AdminPage() {
 
       {tab === "invite" && <InviteForm />}
 
-      {tab === "activity" && (
+      {tab === "inbox" && (
         <Card>
-          <Heading>Recent activity</Heading>
-          <p className="mb-3 text-sm text-muted">Logins, searches, profile views and changes. Kept so misuse of numbers can be traced.</p>
-          <ul className="space-y-1 text-xs">
-            {events.map((e, i) => (
-              <li key={i} className="flex gap-2 border-b border-gold-100 py-1">
-                <span className="w-36 shrink-0 text-muted">{new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
-                <span className="w-32 shrink-0">{showPhone("+" + e.phone)}</span>
-                <span>
-                  <b>{e.action}</b> {e.target ?? ""}
-                </span>
-              </li>
-            ))}
+          <Heading>Suggestions, messages and reports</Heading>
+          {inbox.length === 0 && <p className="text-sm text-muted">Nothing yet.</p>}
+          <ul className="space-y-3">
+            {inbox.map((f) => {
+              const who = members.find((m) => m.phone === f.phone);
+              return (
+                <li key={f.id} className={`rounded-lg border p-3 text-sm ${f.status === "open" ? "border-gold-300 bg-white" : "border-stone-200 bg-stone-50 text-muted"}`}>
+                  <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+                    <Badge tone={f.kind === "report" ? "maroon" : "gold"}>{f.kind}</Badge>
+                    <span>{new Date(f.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
+                    <span>
+                      from <b>{who?.display_name || "—"}</b> {showPhone("+" + f.phone)}
+                    </span>
+                    {f.person_id && (
+                      <Link href={`/person/?id=${f.person_id}`} className="underline">
+                        about {f.person_name ?? f.person_id}
+                      </Link>
+                    )}
+                  </div>
+                  <p className="whitespace-pre-wrap">{f.text}</p>
+                  {f.status === "open" && (
+                    <div className="mt-2">
+                      <Button kind="ghost" onClick={() => done(f.id)}>
+                        ✓ Mark as done
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
       )}
+
+      {tab === "activity" && <Activity />}
     </div>
   );
 }
 
+function Activity() {
+  const [who, setWho] = useState("");
+  const [what, setWhat] = useState("");
+  const [days, setDays] = useState("7");
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const search = useCallback(
+    (e?: React.FormEvent) => {
+      e?.preventDefault();
+      setEvents(null);
+      api<{ events: Event[] }>("/api/admin/audit", { query: { who, what, days } }).then((r) => setEvents(r.events)).catch(handleAuthError);
+    },
+    [who, what, days],
+  );
+  useEffect(() => {
+    search();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Card>
+      <Heading>Activity of all members</Heading>
+      <p className="mb-3 text-sm text-muted">Logins, searches, profile views and changes, newest first. Kept so misuse of numbers can be traced.</p>
+      <form onSubmit={search} className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+        <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="Who: name or mobile number" className={inputCls} />
+        <select value={what} onChange={(e) => setWhat(e.target.value)} className={inputCls}>
+          <option value="">Everything</option>
+          <option value="login">Logins</option>
+          <option value="search">Searches</option>
+          <option value="view_person">Profile views</option>
+          <option value="edit_person">Edits</option>
+          <option value="add_person">People added</option>
+          <option value="set_role">Role changes</option>
+          <option value="invite">Links</option>
+          <option value="refused">Refused actions</option>
+          <option value="sent_">Messages and reports</option>
+          <option value="signup">Sign-ups</option>
+        </select>
+        <select value={days} onChange={(e) => setDays(e.target.value)} className={inputCls}>
+          <option value="1">Today</option>
+          <option value="7">7 days</option>
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+        </select>
+        <Button>Search</Button>
+      </form>
+      {!events ? (
+        <Spinner />
+      ) : events.length === 0 ? (
+        <p className="text-sm text-muted">No activity found.</p>
+      ) : (
+        <ul className="space-y-1 text-xs">
+          {events.map((e, i) => (
+            <li key={i} className="grid grid-cols-[8.5rem_1fr] gap-x-2 border-b border-gold-100 py-1 sm:grid-cols-[9rem_14rem_1fr]">
+              <span className="text-muted">{new Date(e.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
+              <span>
+                <b>{e.name || "—"}</b> {showPhone("+" + e.phone)}
+              </span>
+              <span className="col-span-2 sm:col-span-1">
+                <b>{e.action}</b> {e.target ?? ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function Request({ m, onApprove, onBlock }: { m: Member; onApprove: (personId?: string) => void; onBlock: () => void }) {
-  const [pick, setPick] = useState<{ id: string; full_name: string } | null>(null);
+  const [pick, setPick] = useState<{ id: string; full_name: string } | null>(
+    m.suggestion?.person_id ? { id: m.suggestion.person_id, full_name: m.suggestion.person_name ?? m.suggestion.person_id } : null,
+  );
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -122,9 +241,15 @@ function Request({ m, onApprove, onBlock }: { m: Member; onApprove: (personId?: 
             {showPhone("+" + m.phone)} · signed up {m.created_at ? new Date(m.created_at).toLocaleDateString("en-IN") : ""}
           </div>
           {m.join_note && <p className="mt-2 rounded-lg bg-gold-100/60 p-2 text-sm">“{m.join_note}”</p>}
-          {m.listed_household && (
-            <p className="mt-2 text-xs text-gold-700">
-              This number is printed in the family list for household <b>{m.listed_household}</b>. Still check it is really them (call them).
+          {m.suggestion && (
+            <p className="mt-2 rounded-lg border border-gold-300 bg-gold-100/50 p-2 text-xs text-gold-700">
+              Match by mobile number ({m.suggestion.how}): family of <b>{m.suggestion.head_name}</b>
+              {m.suggestion.person_name && (
+                <>
+                  , probably <b>{m.suggestion.person_name}</b>
+                </>
+              )}
+              . Call them to check before you approve.
             </p>
           )}
         </div>
@@ -169,7 +294,7 @@ function MemberRow({ m, me, setRole, link }: { m: Member; me: Member; setRole: (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="font-semibold">{m.claimed_name || m.person_id || m.household_id || "—"}</div>
+          <div className="font-semibold">{m.display_name || m.claimed_name || "—"}</div>
           <div className="text-xs text-muted">
             {showPhone("+" + m.phone)}
             {m.person_id && (

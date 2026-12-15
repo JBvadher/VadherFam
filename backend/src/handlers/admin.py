@@ -6,6 +6,7 @@ from datetime import timedelta
 from boto3.dynamodb.conditions import Key
 
 from . import auth, common, directory
+from .translit import to_latin
 
 ROLES = ("pending", "member", "admin", "blocked")  # superadmin comes only from the deployment settings
 
@@ -22,16 +23,19 @@ def may_change_role(actor: dict, target: dict, role: str) -> str | None:
 
 
 def route_members(event: dict, admin: dict) -> dict:
-    t = common.app_table()
-    items, kwargs = [], {"FilterExpression": "sk = :m", "ExpressionAttributeValues": {":m": "member"}}
-    while True:
-        page = t.scan(**kwargs)
-        items += page.get("Items", [])
-        if "LastEvaluatedKey" not in page:
-            break
-        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    items = _all_members()
     items.sort(key=lambda m: m.get("created_at", ""), reverse=True)
-    return common.response(200, {"members": [auth.public_member(m) for m in items]})
+    d = directory.load()
+    out = []
+    for m in items:
+        pm = auth.public_member(m)
+        p = d["people"].get(m.get("person_id") or "")
+        pm["person_name"] = (p or {}).get("full_name")
+        pm["display_name"] = pm["person_name"] or m.get("claimed_name") or ""
+        if m.get("role") == "pending" or not m.get("person_id"):
+            pm["suggestion"] = directory.match_signup(d, m["phone"], m.get("claimed_name") or "")
+        out.append(pm)
+    return common.response(200, {"members": out})
 
 
 def route_set_role(event: dict, admin: dict) -> dict:
@@ -60,19 +64,54 @@ def route_set_role(event: dict, admin: dict) -> dict:
     return common.response(200, {"member": auth.public_member(m)})
 
 
-def route_audit(event: dict, admin: dict) -> dict:
+def _all_members() -> list[dict]:
     t = common.app_table()
-    out = []
-    day = common.now_utc()
-    for _ in range(7):
-        res = t.query(KeyConditionExpression=Key("pk").eq(f"audit#{day:%Y-%m-%d}"), ScanIndexForward=False, Limit=200)
-        out += res.get("Items", [])
-        if len(out) >= 200:
+    items, kwargs = [], {"FilterExpression": "sk = :m", "ExpressionAttributeValues": {":m": "member"}}
+    while True:
+        page = t.scan(**kwargs)
+        items += page.get("Items", [])
+        if "LastEvaluatedKey" not in page:
+            break
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    return items
+
+
+def route_audit(event: dict, admin: dict) -> dict:
+    """Activity of everyone, newest first. Filters: who (number or name), what (action), days (up to 90)."""
+    qs = common.query_of(event)
+    who = qs.get("who", "").strip().lower()[:60]
+    what = qs.get("what", "").strip().lower()[:40]
+    days = max(1, min(int(qs.get("days") or 7) if str(qs.get("days") or "7").isdigit() else 7, 90))
+    d = directory.load()
+    names = {}
+    for m in _all_members():
+        p = d["people"].get(m.get("person_id") or "")
+        names[m["phone"]] = (p or {}).get("full_name") or m.get("claimed_name") or ""
+    who_digits = "".join(c for c in who if c.isdigit())
+    t = common.app_table()
+    out, day = [], common.now_utc()
+    for _ in range(days):
+        kwargs = {"KeyConditionExpression": Key("pk").eq(f"audit#{day:%Y-%m-%d}"), "ScanIndexForward": False}
+        while True:
+            res = t.query(**kwargs)
+            for e in res.get("Items", []):
+                phone = e.get("phone") or ""
+                name = names.get(phone, "")
+                if who and not ((who_digits and len(who_digits) >= 4 and who_digits in phone)
+                                or (not who_digits and who in (name.lower() + " " + to_latin(name).lower()))):
+                    continue
+                if what and what not in str(e.get("action", "")).lower():
+                    continue
+                out.append(e)
+            if "LastEvaluatedKey" not in res or len(out) >= 500:
+                break
+            kwargs["ExclusiveStartKey"] = res["LastEvaluatedKey"]
+        if len(out) >= 500:
             break
         day -= timedelta(days=1)
     return common.response(200, {"events": [
-        {"at": e["sk"].split("#")[0], "phone": e.get("phone"), "action": e.get("action"), "target": e.get("target"),
-         "detail": e.get("detail")} for e in out[:200]
+        {"at": e["sk"].split("#")[0], "phone": e.get("phone"), "name": names.get(e.get("phone") or "", ""),
+         "action": e.get("action"), "target": e.get("target"), "detail": e.get("detail")} for e in out[:500]
     ]})
 
 

@@ -1,7 +1,7 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import admin, auth, common, directory, invites, passwords, profiles
+from . import admin, auth, common, community, directory, invites, passwords, profiles
 
 PUBLIC = {
     ("POST", "/api/auth/code"): auth.route_request_code,
@@ -24,6 +24,8 @@ MEMBERS = {
     ("POST", "/api/person/remove"): profiles.route_remove,
     ("POST", "/api/me/claim"): profiles.route_claim,
     ("GET", "/api/me/family"): profiles.route_my_family,
+    ("POST", "/api/feedback"): community.route_send,
+    ("POST", "/api/person/like"): community.route_like,
 }
 ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
@@ -32,6 +34,8 @@ ADMINS = {
     ("POST", "/api/admin/link"): admin.route_link,
     ("GET", "/api/admin/lookup"): admin.route_lookup,
     ("POST", "/api/admin/invite"): invites.route_create,
+    ("GET", "/api/admin/feedback"): community.route_list,
+    ("POST", "/api/admin/feedback/done"): community.route_close,
 }
 
 

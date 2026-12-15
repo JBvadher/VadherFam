@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, go, handleAuthError, ROLE_LABEL, token, type Person } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
-import { Alert, Button, Card, Field, Heading, LinkButton, Monogram, PasswordInput, Spinner, Title } from "@/components/ui";
+import { Alert, Button, Card, Field, Heading, LinkButton, Modal, Monogram, PasswordInput, Spinner, Title } from "@/components/ui";
 import { showPhone } from "@/lib/format";
 
 export default function MePage() {
@@ -25,7 +25,14 @@ export default function MePage() {
 
   return (
     <div className="space-y-6">
-      <Title gu="મારું ખાતું" en="My account" sub={`Logged in as ${showPhone("+" + member.phone)} · ${ROLE_LABEL[member.role]}`} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Title
+          gu="મારું ખાતું"
+          en="My account"
+          sub={`${member.person_name ? member.person_name + " · " : ""}${showPhone("+" + member.phone)} · ${ROLE_LABEL[member.role]}`}
+        />
+        <ChangePassword phone={member.phone} />
+      </div>
 
       <Card>
         <Heading>મારી પ્રોફાઇલ · My profile</Heading>
@@ -63,12 +70,12 @@ export default function MePage() {
         )}
       </Card>
 
-      <ChangePassword />
     </div>
   );
 }
 
-function ChangePassword() {
+function ChangePassword({ phone }: { phone: string }) {
+  const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -89,11 +96,17 @@ function ChangePassword() {
     }
   }
 
+  if (!open)
+    return (
+      <Button kind="outline" onClick={() => (setOpen(true), setMsg(null))}>
+        🔑 પાસવર્ડ બદલો · Change password
+      </Button>
+    );
+
   return (
-    <Card>
-      <Heading>પાસવર્ડ બદલો · Change password</Heading>
-      <form onSubmit={save} className="grid max-w-xl gap-4">
-        <input type="text" name="username" autoComplete="username" className="hidden" readOnly />
+    <Modal title="પાસવર્ડ બદલો · Change password" onClose={() => setOpen(false)}>
+      <form onSubmit={save} className="grid gap-4">
+        <input type="text" name="username" autoComplete="username" className="hidden" value={phone} readOnly />
         <Field label="હાલનો પાસવર્ડ · Current password">
           <PasswordInput autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
         </Field>
@@ -108,6 +121,6 @@ function ChangePassword() {
         </div>
         {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
       </form>
-    </Card>
+    </Modal>
   );
 }

@@ -27,7 +27,11 @@ The data and the API run on AWS in Mumbai (`ap-south-1`); the website pages are 
 | Log in with number + password: salted PBKDF2 hashes, 10 wrong tries a day per number, per-network limits, show-password, password change logs out other devices | `/login`, `/me` |
 | Form links (WhatsApp): an admin sends a one-time link; the person sets a password, is approved, and fills in their details. Also used for "forgot password" | `/admin`, `/invite`, `handlers/invites.py` |
 | Everyone edits their own details and their family's (personal, education, work/business, contact, address); admins edit anyone and add new families | `/edit`, `handlers/profiles.py` |
-| Roles: super admin (deploy setting) > admin > user; see [docs/ROLES.md](docs/ROLES.md) and the in-app Rules page | `/rules`, `handlers/admin.py` |
+| Language switch (ગુ / EN / both) at the top; Rajput Nadoda Parivar branding, kesari and red theme | `lib/lang.tsx`, `globals.css` |
+| Each person's own number, in-laws and privacy choices (hide contact, birth, address, work, education, in-laws, about from people outside the family); search by mobile number | `handlers/directory.py`, `handlers/profiles.py` |
+| Sign-ups are matched to the directory by mobile number first, then name; an admin confirms | `directory.match_signup` |
+| Suggestion box, message the admins, report a profile, 👍 on a profile; admin inbox; searchable activity log | `handlers/community.py`, `/admin` |
+| Roles: super admin (deploy setting) > admin > user; see [docs/ROLES.md](docs/ROLES.md) and the in-app FAQ & rules page | `/faq`, `handlers/admin.py` |
 | Admin: approve and link to the person in the list, block, send links, activity log; the super admin also makes admins | `/admin` |
 | Search by name (Gujarati or English), village, surname, education or profession ("CA", "doctor", "બોરવેલ"); profession search looks only at a person's own work | `/search` |
 | Map from Gujarat to the world: each home placed by its address (landmark, society, area), circles show households then people | `/map` |

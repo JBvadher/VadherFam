@@ -86,6 +86,8 @@ def load(force: bool = False) -> dict:
 
 
 def search_text(p: dict, h: dict, data: dict) -> str:
+    hide = hidden_fields(p)
+    p = {k: v for k, v in p.items() if k not in hide}
     name = p.get("full_name") or ""
     name_en = p.get("full_name_en") or to_latin(name)
     native = place_label(data, h.get("native_place_id"))
@@ -119,9 +121,45 @@ PERSON_FIELDS = ("id", "household_id", "member_no", "full_name", "full_name_en",
                  "father_or_husband", "relation_to_head", "relation_en", "gender", "birth_year", "education",
                  "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
                  "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
-                 "email", "blood_group", "about", "address_text", "city", "country", "source")
-PRIVATE_FIELDS = ("birth_date", "hide_contact")
+                 "email", "blood_group", "about", "address_text", "city", "country", "source", "inlaws_text")
+PRIVATE_FIELDS = ("birth_date", "hide_contact", "hidden")
 CONTACT_FIELDS = ("mobile", "whatsapp", "email")
+# what each "hide" choice removes for people outside the family (admins and the family still see it)
+HIDE_GROUPS = {
+    "contact": CONTACT_FIELDS,
+    "birth": ("birth_year", "birth_date"),
+    "address": ("address_text", "city", "country"),
+    "work": ("occupation", "occupation_type", "occupation_from_list", "business_name", "business_details", "work_place"),
+    "education": ("education", "education_detail"),
+    "inlaws": ("inlaws_text",),
+    "about": ("about",),
+}
+
+
+def hidden_groups(p: dict) -> set[str]:
+    groups = set(p.get("hidden") or [])
+    if p.get("hide_contact"):
+        groups.add("contact")
+    return groups
+
+
+def hidden_fields(p: dict) -> set[str]:
+    return {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())}
+
+
+def own_inlaws(p: dict, h: dict) -> str | None:
+    """In-laws belong to a person. The printed family line describes the head's, so only the head inherits it."""
+    if p.get("inlaws_text"):
+        return p["inlaws_text"]
+    if int(p.get("member_no") or 0) == 1 and p.get("source") != "web":
+        return h.get("inlaws_text")
+    return None
+
+
+def family_phones(data: dict, h: dict, viewer: dict | None) -> list[str]:
+    if h.get("hide_phones") and not (viewer and can_edit_household(viewer, h.get("id"))):
+        return []
+    return data["phones"].get(h.get("id", ""), [])
 
 
 def place_label(data: dict, pid: str | None) -> dict | None:
@@ -131,7 +169,7 @@ def place_label(data: dict, pid: str | None) -> dict | None:
 
 def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
     """Best known map position: own address > household pin set by hand > household address > place pin."""
-    if p and p.get("geo") and p.get("address_text"):
+    if p and p.get("geo") and p.get("address_text") and "address" not in hidden_groups(p):
         g = p["geo"]
         return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
     if h.get("lat") not in (None, "") and h.get("lng") not in (None, ""):
@@ -149,12 +187,13 @@ def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
 
 def household_out(data: dict, h: dict, viewer: dict | None = None) -> dict:
     return {
-        "id": h.get("id"), "source": h.get("source"), "occupation_text": h.get("occupation_text"),
-        "inlaws_text": h.get("inlaws_text"), "residence_text": h.get("residence_text"), "city": h.get("city"),
+        "id": h.get("id"), "source": h.get("source"),
+        "residence_text": h.get("residence_text"), "city": h.get("city"),
         "note": h.get("note"),
         "residence": place_label(data, h.get("residence_place_id")),
         "native": place_label(data, h.get("native_place_id")),
-        "phones": data["phones"].get(h.get("id", ""), []),
+        "phones": family_phones(data, h, viewer),
+        "hide_phones": bool(h.get("hide_phones")) if viewer and can_edit_household(viewer, h.get("id")) else None,
         "location": location(data, h),
         "can_edit": bool(viewer) and can_edit_household(viewer, h.get("id")),
     }
@@ -163,9 +202,10 @@ def household_out(data: dict, h: dict, viewer: dict | None = None) -> dict:
 def person_out(data: dict, p: dict, viewer: dict | None = None) -> dict:
     h = data["households"].get(p.get("household_id", ""), {})
     out = {k: p.get(k) for k in PERSON_FIELDS}
+    out["inlaws_text"] = own_inlaws(p, h)
     editable = bool(viewer) and can_edit_person(viewer, p)
-    if p.get("hide_contact") and not editable:
-        for k in CONTACT_FIELDS:
+    if not editable:
+        for k in hidden_fields(p):
             out[k] = None
     if editable:
         for k in PRIVATE_FIELDS:
@@ -175,7 +215,7 @@ def person_out(data: dict, p: dict, viewer: dict | None = None) -> dict:
         "id": h.get("id"),
         "residence_text": h.get("residence_text"),
         "residence": place_label(data, h.get("residence_place_id")),
-        "phones": data["phones"].get(h.get("id", ""), []),
+        "phones": family_phones(data, h, viewer),
     }
     return out
 
@@ -205,13 +245,28 @@ def _word_match(text: str, word: str) -> bool:
 
 
 def work_text(p: dict) -> str:
+    hide = hidden_fields(p)
+    p = {k: v for k, v in p.items() if k not in hide}
     return " ".join(str(p.get(k) or "") for k in ("occupation", "occupation_type", "business_name",
                                                    "business_details", "education", "education_detail")).lower()
 
 
+def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None) -> bool:
+    """Search by mobile number; numbers the family hid never match (so a search can't confirm them)."""
+    own = [] if "contact" in hidden_groups(p) else [p.get("mobile"), p.get("whatsapp")]
+    # a printed family number finds the head of that family, not every member
+    fam = family_phones(data, h, viewer) if int(p.get("member_no") or 0) == 1 else []
+    nums = [re.sub(r"\D", "", str(n or "")) for n in own + fam]
+    return any(n and digits in n for n in nums)
+
+
 def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None):
-    term = find_term(q, data["terms"])
-    tokens = [] if term else [t for t in q.strip().lower().split() if t][:6]
+    qd = re.sub(r"[\s+\-()]", "", q)
+    digits = qd if qd.isdigit() and len(qd) >= 5 else ""
+    if len(digits) > 10:
+        digits = digits[-10:]
+    term = None if digits else find_term(q, data["terms"])
+    tokens = [] if term or digits else [t for t in q.strip().lower().split() if t][:6]
     out = []
     for p in data["people"].values():
         if p.get("is_deceased"):
@@ -221,7 +276,10 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
             continue
         if surname and p.get("surname") != surname:
             continue
-        if term:
+        if digits:
+            if not phone_matches(data, p, h, digits, viewer):
+                continue
+        elif term:
             # profession words only look at the person's own work and studies, not the rest of the family's
             words = [term["code"], term["label_en"], term["label_gu"], *term.get("synonyms", [])]
             if not any(_word_match(work_text(p), w) for w in words):
@@ -268,7 +326,9 @@ def route_person(event: dict, member: dict) -> dict:
         return common.response(404, {"error": "Not found."})
     h = data["households"].get(p.get("household_id", ""), {})
     common.audit(member["phone"], "view_person", pid)
+    from .community import likes_of
     return common.response(200, {
+        "likes": likes_of(pid, member["phone"]),
         "person": person_out(data, p, member),
         "household": household_out(data, h, member),
         "family": [person_out(data, x, member) for x in family_of(data, p.get("household_id", ""))],
@@ -335,3 +395,41 @@ def route_overview(event: dict, member: dict) -> dict:
         "surnames": surnames,
         "me": person_out(data, me, member) if me else None,
     })
+
+
+# --- matching a sign-up to the directory -----------------------------------------------------------
+
+def _name_words(name: str) -> set[str]:
+    latin = name if _is_latin(name) else to_latin(name)
+    return {w for w in loose_key(latin).split() if len(w) >= 3}
+
+
+def match_signup(data: dict, phone: str, name: str) -> dict | None:
+    """Suggest who a new sign-up is. The mobile number is the first key: a number in the directory points to
+    that family (and to the person whose own number it is). The name then picks the person in that family.
+    Only a suggestion: an admin confirms it, because signing up doesn't prove the number is theirs."""
+    digits = phone[-10:]
+    words = _name_words(name or "")
+    hid, pid, how = "", "", ""
+    for p in data["people"].values():
+        if any(re.sub(r"\D", "", str(p.get(k) or ""))[-10:] == digits for k in ("mobile", "whatsapp")):
+            hid, pid, how = p.get("household_id", ""), p["id"], "own number"
+            break
+    if not hid:
+        for h_id, nums in data["phones"].items():
+            if any(re.sub(r"\D", "", n)[-10:] == digits for n in nums):
+                hid, how = h_id, "family number"
+                break
+    if hid and not pid and words:
+        best = 0
+        for p in family_of(data, hid):
+            score = len(words & _name_words(p.get("full_name_en") or p.get("full_name") or ""))
+            if score > best:
+                best, pid = score, p["id"]
+        how += " + name" if pid else ""
+    if not hid:
+        return None
+    p = data["people"].get(pid) if pid else None
+    return {"household_id": hid, "person_id": pid or None, "how": how,
+            "person_name": p.get("full_name") if p else None,
+            "head_name": next((x.get("full_name") for x in family_of(data, hid)), None)}

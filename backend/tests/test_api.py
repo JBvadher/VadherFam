@@ -429,3 +429,84 @@ def test_super_admin_comes_only_from_deploy_settings(api, monkeypatch):
     monkeypatch.setenv("ADMIN_PHONES", "919800000099")
     st, out = call(api_mod, "GET", "/api/me", token=sup)
     assert st == 200 and out["member"]["role"] == "admin"
+
+
+def _approved(api_mod, sup, phone, person_id=None):
+    signup(api_mod, phone, ip=f"5.5.{phone[-2]}.{phone[-1]}")
+    if person_id:
+        assert call(api_mod, "POST", "/api/admin/link", {"phone": phone, "person_id": person_id}, token=sup)[0] == 200
+    assert _role(api_mod, sup, phone, "member") == 200
+    return call(api_mod, "POST", "/api/auth/password", {"phone": phone, "password": PW})[1]["token"]
+
+
+def test_family_hides_details_from_others(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    fam = _approved(api_mod, sup, "919800000041", "T-01-02")
+    other = _approved(api_mod, sup, "919800000042", "T-02-01")
+    body = {"person_id": "T-01-02", "person": {"mobile": "9800011111", "occupation": "Teacher", "hidden": ["contact", "work"]}}
+    assert call(api_mod, "POST", "/api/person/save", body, token=fam)[0] == 200
+    p = call(api_mod, "GET", "/api/person", qs={"id": "T-01-02"}, token=other)[1]["person"]
+    assert p["mobile"] is None and p["occupation"] is None and "hidden" not in p
+    p = call(api_mod, "GET", "/api/person", qs={"id": "T-01-02"}, token=fam)[1]["person"]
+    assert p["mobile"] == "9800011111" and p["hidden"] == ["contact", "work"]
+    # a search can't find (and so confirm) hidden details
+    assert call(api_mod, "GET", "/api/search", qs={"q": "9800011111"}, token=other)[1]["people"] == []
+    assert call(api_mod, "GET", "/api/search", qs={"q": "teacher"}, token=other)[1]["people"] == []
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-02", "person": {"hidden": ["nope"]}}, token=fam)[0] == 400
+
+
+def test_search_by_mobile_number(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    out = call(api_mod, "GET", "/api/search", qs={"q": "98000 00001"}, token=sup)[1]
+    assert [p["id"] for p in out["people"]] == ["T-01-01"]   # the printed family number finds the head only
+    out = call(api_mod, "GET", "/api/search", qs={"q": "+91 98000 00001"}, token=sup)[1]
+    assert [p["id"] for p in out["people"]] == ["T-01-01"]
+
+
+def test_inlaws_belong_to_each_person(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    fam = _approved(api_mod, sup, "919800000043", "T-01-02")
+    body = {"person_id": "T-01-02", "person": {"inlaws_text": "Test inlaws, test village"}}
+    assert call(api_mod, "POST", "/api/person/save", body, token=fam)[0] == 200
+    out = call(api_mod, "GET", "/api/person", qs={"id": "T-01-02"}, token=fam)[1]
+    head = next(x for x in out["family"] if x["id"] == "T-01-01")
+    assert out["person"]["inlaws_text"] == "Test inlaws, test village" and head["inlaws_text"] != "Test inlaws, test village"
+    assert "inlaws_text" not in out["household"]
+
+
+def test_signup_suggests_the_profile_by_number_then_name(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    signup(api_mod, LISTED, name="Rinaben Chavda")
+    m = next(x for x in call(api_mod, "GET", "/api/admin/members", token=sup)[1]["members"] if x["phone"] == LISTED)
+    assert m["suggestion"]["household_id"] == "T-01" and m["suggestion"]["person_id"] == "T-01-02"
+    assert m["role"] == "pending"   # never approved or merged automatically
+
+
+def test_messages_reports_and_likes(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000044")
+    assert call(api_mod, "POST", "/api/feedback", {"kind": "suggestion", "text": "Add a blood donor list"}, token=usr)[0] == 200
+    assert call(api_mod, "POST", "/api/feedback", {"kind": "report", "text": "Fake"}, token=usr)[0] == 400
+    assert call(api_mod, "POST", "/api/feedback", {"kind": "report", "text": "Fake", "person_id": "T-02-01"}, token=usr)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/feedback", token=usr)[0] == 403
+    items = call(api_mod, "GET", "/api/admin/feedback", token=sup)[1]["items"]
+    assert {i["kind"] for i in items} == {"suggestion", "report"}
+    assert call(api_mod, "POST", "/api/admin/feedback/done", {"id": items[0]["id"]}, token=sup)[0] == 200
+    assert call(api_mod, "POST", "/api/person/like", {"person_id": "T-02-01"}, token=usr)[1] == {"count": 1, "mine": True}
+    assert call(api_mod, "POST", "/api/person/like", {"person_id": "T-02-01"}, token=usr)[1] == {"count": 0, "mine": False}
+
+
+def test_activity_log_names_and_search(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000045", "T-02-01")
+    call(api_mod, "GET", "/api/search", qs={"q": "doctor"}, token=usr)
+    ev = call(api_mod, "GET", "/api/admin/audit", qs={"who": "0045"}, token=sup)[1]["events"]
+    assert ev and all(e["phone"] == "919800000045" for e in ev) and ev[0]["name"] == "વાઢેર જયભાઈ દેવભાઈ"
+    ev = call(api_mod, "GET", "/api/admin/audit", qs={"who": "jaybhai", "what": "search"}, token=sup)[1]["events"]
+    assert ev and all(e["action"] == "search" for e in ev)

@@ -15,7 +15,10 @@ TEXT_LIMITS = {
     "relation_to_head": 60, "relation_en": 60, "education": 120, "education_detail": 200, "occupation": 160,
     "business_name": 120, "business_details": 400, "work_place": 160, "about": 800, "address_text": 300,
     "city": 80, "country": 60, "blood_group": 5, "email": 120, "mobile": 20, "whatsapp": 20, "birth_date": 10,
+    "inlaws_text": 400,
 }
+# details a family can hide from everyone except their own family and admins (see directory.HIDE_GROUPS)
+HIDE_CHOICES = {"contact", "birth", "address", "work", "education", "inlaws", "about"}
 CHOICES = {
     "gender": {"M", "F"},
     "marital_status": {"married", "unmarried", "widowed", "divorced", "engaged"},
@@ -23,9 +26,9 @@ CHOICES = {
     "blood_group": {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"},
 }
 BOOLS = {"is_deceased", "hide_contact"}
-PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year"}
-HOUSEHOLD_LIMITS = {"residence_text": 300, "city": 80, "inlaws_text": 400, "note": 400, "pin_label": 120}
-HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng"}
+PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year", "hidden"}
+HOUSEHOLD_LIMITS = {"residence_text": 300, "city": 80, "note": 400, "pin_label": 120}
+HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng", "hide_phones"}
 ADMIN_ONLY_HOUSEHOLD = {"lat", "lng", "pin_label", "native_place_id"}
 
 
@@ -47,6 +50,11 @@ def clean_person(fields: dict) -> dict:
             continue
         if k in BOOLS:
             out[k] = bool(v) or ""
+        elif k == "hidden":
+            items = [str(x) for x in (v or [])]
+            if any(x not in HIDE_CHOICES for x in items):
+                raise Invalid("Unknown detail to hide.")
+            out[k] = sorted(set(items))
         elif k == "birth_year":
             if v in (None, ""):
                 out[k] = ""
@@ -86,7 +94,9 @@ def clean_household(fields: dict, is_admin: bool) -> dict:
     for k, v in (fields or {}).items():
         if k not in HOUSEHOLD_EDITABLE or (k in ADMIN_ONLY_HOUSEHOLD and not is_admin):
             continue
-        if k == "phones":
+        if k == "hide_phones":
+            out[k] = bool(v) or ""
+        elif k == "phones":
             nums = [_text(x, 20) for x in (v or []) if str(x or "").strip()][:6]
             if any(not common.phone_digits(n) for n in nums):
                 raise Invalid("One of the phone numbers doesn't look right.")
