@@ -352,10 +352,10 @@ def test_lookup_rejects_places_with_other_names():
 def test_open_link_cannot_claim_an_admin_number(api):
     api_mod, _ = api
     tok = admin_token(api_mod)
+    _, out = call(api_mod, "POST", "/api/admin/invite", {}, token=tok)
     from handlers import auth, common
-    # an AdminPhones number that has not registered yet
+    # pretend the AdminPhones number has not registered yet
     common.app_table().delete_item(Key={"pk": f"member#{ADMIN}", "sk": "member"})
     common.app_table().delete_item(Key={"pk": f"password#{ADMIN}", "sk": "password"})
     assert auth.get_member(ADMIN) is None
-    _, out = call(api_mod, "POST", "/api/admin/invite", {}, token=tok)
     assert call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "phone": ADMIN, "password": PW})[0] == 409
