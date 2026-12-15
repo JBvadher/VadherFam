@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { api, go, token, type Member } from "@/lib/api";
+import { api, go, isApproved, token, type Member } from "@/lib/api";
 import PhoneInput, { toE164 } from "@/components/PhoneInput";
 import { Alert, Button, Card, Field, inputCls, Ornament, PasswordInput } from "@/components/ui";
 
@@ -25,7 +25,7 @@ export default function LoginPage() {
 
   function done(r: { token: string; member: Member }) {
     token.set(r.token);
-    go(r.member.role === "member" || r.member.role === "admin" ? "/" : "/pending/");
+    go(isApproved(r.member) ? "/" : "/pending/");
   }
 
   async function run(fn: () => Promise<void>) {

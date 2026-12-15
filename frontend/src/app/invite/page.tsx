@@ -52,6 +52,12 @@ function Invite() {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <Title gu="સ્વાગત છે 🙏" en="Welcome to the Vadher Parivar directory" sub={c.existing ? "Set a new password for your account." : "Choose a password, then fill in your details."} />
+      {c.existing && (
+        <Alert>
+          This link sets a new password for the account of <b>{c.name || showPhone("+" + c.phone)}</b> ({showPhone("+" + c.phone)}). If this is not your
+          account, stop here and close this page. To join the directory yourself, use Sign up on the login page.
+        </Alert>
+      )}
       <Card>
         <form onSubmit={accept} className="space-y-4">
           {c.phone ? (

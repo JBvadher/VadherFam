@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, go, handleAuthError, type Household, type Person } from "@/lib/api";
+import { api, go, handleAuthError, isAdmin, type Household, type Person } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import ProfileForm from "@/components/ProfileForm";
 import { Alert, Spinner, Title } from "@/components/ui";
@@ -39,7 +39,7 @@ function Edit() {
         householdId={householdId || undefined}
         newHousehold={newFamily}
         thisIsMe={me}
-        isAdmin={member?.role === "admin"}
+        isAdmin={isAdmin(member)}
         onSaved={(p) => go(`/person/?id=${p.id}`)}
       />
     </div>

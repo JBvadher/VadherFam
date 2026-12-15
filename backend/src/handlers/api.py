@@ -47,7 +47,7 @@ def handler(event, _context=None):
             m, err = auth.require_member(event)
             return err or MEMBERS[key](event, m)
         if key in ADMINS:
-            m, err = auth.require_member(event, roles=("admin",))
+            m, err = auth.require_member(event, roles=common.ADMIN_ROLES)
             return err or ADMINS[key](event, m)
         return common.response(404, {"error": "Not found."})
     except Exception:  # noqa: BLE001

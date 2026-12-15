@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, go, type Member } from "@/lib/api";
+import { api, go, isApproved, type Member } from "@/lib/api";
 import { useMember } from "@/lib/useMember";
 import { Alert, Button, Card, Field, inputCls, Spinner, Title } from "@/components/ui";
 
@@ -15,7 +15,7 @@ export default function PendingPage() {
   useEffect(() => {
     if (loading) return;
     if (!member) return go("/login/");
-    if (member.role === "member" || member.role === "admin") return go("/");
+    if (isApproved(member)) return go("/");
     setM(member);
   }, [loading, member]);
 

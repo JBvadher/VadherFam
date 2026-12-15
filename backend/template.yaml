@@ -9,7 +9,7 @@ Parameters:
   AdminPhones:
     Type: String
     Default: ""
-    Description: Comma-separated admin mobile numbers with country code, e.g. 9198xxxxxxxx (kept out of the public repo)
+    Description: Comma-separated SUPER ADMIN mobile numbers (only they can make admins) with country code, e.g. 9198xxxxxxxx (kept out of the public repo)
   SmsSenderId:
     Type: String
     Default: ""

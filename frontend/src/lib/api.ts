@@ -13,7 +13,19 @@ export function go(path: string) {
   window.location.assign(href(path));
 }
 
-export type Role = "pending" | "member" | "admin" | "blocked";
+export type Role = "pending" | "member" | "admin" | "superadmin" | "blocked";
+
+export const ROLE_LABEL: Record<Role, string> = {
+  superadmin: "Super admin",
+  admin: "Admin",
+  member: "User",
+  pending: "Waiting",
+  blocked: "Blocked",
+};
+export const ADMIN_ROLES: Role[] = ["admin", "superadmin"];
+export const APPROVED_ROLES: Role[] = ["member", "admin", "superadmin"];
+export const isAdmin = (m?: { role: Role } | null) => !!m && ADMIN_ROLES.includes(m.role);
+export const isApproved = (m?: { role: Role } | null) => !!m && APPROVED_ROLES.includes(m.role);
 
 export type Member = {
   phone: string;

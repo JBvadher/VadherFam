@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, go, handleAuthError, type Household, type Person } from "@/lib/api";
+import { api, go, handleAuthError, isAdmin, type Household, type Person } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { age, education, MARITAL, PRECISION, WORK_TYPES } from "@/lib/format";
 import { Phones, workLine } from "@/components/PersonCard";
@@ -29,7 +29,7 @@ function PersonView() {
   if (error) return <Alert>{error}</Alert>;
   if (!ok || !d) return <Spinner />;
   const { person: p, household: h } = d;
-  const isAdmin = member?.role === "admin";
+  const admin = isAdmin(member);
   const phones = [p.mobile, p.whatsapp].filter((x): x is string => !!x);
 
   async function remove() {
@@ -54,7 +54,7 @@ function PersonView() {
           </div>
           <div className="flex flex-wrap gap-2">
             {p.can_edit && <LinkButton href={`/edit/?id=${p.id}`}>✎ વિગતો બદલો · Edit</LinkButton>}
-            {isAdmin && <InviteButton personId={p.id} name={p.full_name} />}
+            {admin && <InviteButton personId={p.id} name={p.full_name} />}
           </div>
         </div>
       </Card>
@@ -125,7 +125,7 @@ function PersonView() {
         <Phones phones={h.phones} />
       </Card>
 
-      {isAdmin && (
+      {admin && (
         <div className="text-right">
           <Button kind="danger" onClick={remove}>
             Remove this person

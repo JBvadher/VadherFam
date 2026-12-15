@@ -3,6 +3,8 @@
     cd backend
     python scripts/geocode_households.py --table <DirectoryTableName>          # only families without a position
     python scripts/geocode_households.py --table <DirectoryTableName> --force  # look everything up again
+                                         (replaces positions corrected by hand in the GEO rows; pins set by an
+                                          admin on the website are kept)
 
 Needs AWS credentials allowed to call geo-places:Geocode in ap-south-1. Positions are written to DynamoDB
 (GEO rows) only; this prints counts, never addresses. Families whose address is just the village name keep

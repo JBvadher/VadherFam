@@ -132,3 +132,20 @@ def audit(phone: str, action: str, target: str | None = None, **detail) -> None:
         "detail": json.dumps(detail, ensure_ascii=False, default=json_default) if detail else "",
         "ttl": int(time.time()) + AUDIT_DAYS * 86400,
     })
+
+
+# --- roles -------------------------------------------------------------------------------------
+# superadmin: numbers in the deployment's AdminPhones setting; can do everything, including making admins.
+# admin:      made by a super admin on the website; approves sign-ups, edits any family, sends form links.
+# member:     an approved user ("User" on the website); sees the directory, edits their own family.
+# pending:    signed up, waiting for an admin.   blocked: can't log in.
+ADMIN_ROLES = ("admin", "superadmin")
+APPROVED_ROLES = ("member", "admin", "superadmin")
+
+
+def is_admin(member: dict | None) -> bool:
+    return bool(member) and member.get("role") in ADMIN_ROLES
+
+
+def is_super(member: dict | None) -> bool:
+    return bool(member) and member.get("role") == "superadmin"

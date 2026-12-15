@@ -27,7 +27,8 @@ The data and the API run on AWS in Mumbai (`ap-south-1`); the website pages are 
 | Log in with number + password: salted PBKDF2 hashes, 10 wrong tries a day per number, per-network limits, show-password, password change logs out other devices | `/login`, `/me` |
 | Form links (WhatsApp): an admin sends a one-time link; the person sets a password, is approved, and fills in their details. Also used for "forgot password" | `/admin`, `/invite`, `handlers/invites.py` |
 | Everyone edits their own details and their family's (personal, education, work/business, contact, address); admins edit anyone and add new families | `/edit`, `handlers/profiles.py` |
-| Admin: approve and link to the person in the list, make admin, block, activity log | `/admin` |
+| Roles: super admin (deploy setting) > admin > user; see [docs/ROLES.md](docs/ROLES.md) and the in-app Rules page | `/rules`, `handlers/admin.py` |
+| Admin: approve and link to the person in the list, block, send links, activity log; the super admin also makes admins | `/admin` |
 | Search by name (Gujarati or English), village, surname, education or profession ("CA", "doctor", "બોરવેલ"); profession search looks only at a person's own work | `/search` |
 | Map from Gujarat to the world: each home placed by its address (landmark, society, area), circles show households then people | `/map` |
 | Website edits are stored apart from the imported list, so a re-import never wipes them | `DirectoryTable` EDIT rows |
@@ -64,8 +65,9 @@ family members), and `cd frontend && npx tsc --noEmit && npx eslint . && npm run
 Step-by-step commands are in [docs/DEPLOY.md](docs/DEPLOY.md): `sam deploy` the API and tables, load the
 list, set the admin password, place homes on the map, publish the site on GitHub Pages, and (after DLT approval) switch SMS codes on.
 
-The first admin's number goes in the `AdminPhones` deploy parameter; set its password with
-`backend/scripts/set_admin_password.py`. After that, admins make other admins on the `/admin` page.
+Super admin numbers go in the `AdminPhones` deploy parameter; set a super admin's password with
+`backend/scripts/set_admin_password.py`. The super admin makes admins on the `/admin` page. See
+[docs/ROLES.md](docs/ROLES.md) and [SECURITY.md](SECURITY.md).
 
 ## Data notes
 

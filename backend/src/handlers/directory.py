@@ -100,13 +100,13 @@ def search_text(p: dict, h: dict, data: dict) -> str:
 # --- who may see and change what ---------------------------------------------------------------
 
 def can_edit_household(member: dict, hid: str | None) -> bool:
-    if member.get("role") == "admin":
+    if common.is_admin(member):
         return True
     return bool(hid) and member.get("role") == "member" and member.get("household_id") == hid
 
 
 def can_edit_person(member: dict, p: dict) -> bool:
-    if member.get("role") == "admin":
+    if common.is_admin(member):
         return True
     if member.get("role") != "member":
         return False

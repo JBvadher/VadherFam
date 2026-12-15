@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, go, handleAuthError, token, type Person } from "@/lib/api";
+import { api, go, handleAuthError, ROLE_LABEL, token, type Person } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Alert, Button, Card, Field, Heading, LinkButton, Monogram, PasswordInput, Spinner, Title } from "@/components/ui";
 import { showPhone } from "@/lib/format";
@@ -25,7 +25,7 @@ export default function MePage() {
 
   return (
     <div className="space-y-6">
-      <Title gu="મારું ખાતું" en="My account" sub={`Logged in as ${showPhone("+" + member.phone)} · ${member.role}`} />
+      <Title gu="મારું ખાતું" en="My account" sub={`Logged in as ${showPhone("+" + member.phone)} · ${ROLE_LABEL[member.role]}`} />
 
       <Card>
         <Heading>મારી પ્રોફાઇલ · My profile</Heading>
