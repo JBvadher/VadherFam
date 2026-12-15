@@ -176,7 +176,7 @@ function MemberRow({ m, setRole, link }: { m: Member; setRole: (p: string, r: Ro
         <Button kind="ghost" onClick={() => setLinking((s) => !s)}>
           Link
         </Button>
-        <InviteButton phone={m.phone} label="Password link" />
+        {m.role !== "admin" && <InviteButton phone={m.phone} label="Password reset link" reset />}
       </div>
       {linking && (
         <div className="mt-2">

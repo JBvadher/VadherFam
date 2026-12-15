@@ -25,6 +25,9 @@ def route_create(event: dict, admin: dict) -> dict:
     phone = common.phone_digits(str(data.get("phone", ""))) if data.get("phone") else ""
     if data.get("phone") and not phone:
         return common.response(400, {"error": "That mobile number doesn't look right."})
+    if phone and (phone == admin["phone"] or phone in auth.admin_phones() or (auth.get_member(phone) or {}).get("role") == "admin"):
+        # a reset link for an admin account would hand admin rights to whoever opens it
+        return common.response(400, {"error": "Admins can't get a password link. To change your own password, use your My page."})
     role = "admin" if data.get("role") == "admin" else "member"
     person_id = str(data.get("person_id") or "")
     household_id = str(data.get("household_id") or "")

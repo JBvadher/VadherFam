@@ -6,7 +6,20 @@ import { waLink, waShare } from "@/lib/format";
 import { Alert, Button } from "./ui";
 
 /** Admin: make a one-time form link for a person (or a phone number) and share it on WhatsApp. */
-export default function InviteButton({ personId, phone, name, label = "Send form link" }: { personId?: string; phone?: string; name?: string; label?: string }) {
+export default function InviteButton({
+  personId,
+  phone,
+  name,
+  label = "Send form link",
+  reset = false,
+}: {
+  personId?: string;
+  phone?: string;
+  name?: string;
+  label?: string;
+  /** a link that replaces the password of an existing account */
+  reset?: boolean;
+}) {
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -31,7 +44,9 @@ export default function InviteButton({ personId, phone, name, label = "Send form
       </span>
     );
 
-  const text = `જય માતાજી 🙏 Please fill in your details in the Vadher Parivar directory (link works once, for 7 days): ${link}`;
+  const text = reset
+    ? `જય માતાજી 🙏 Use this link to set a new password for your Vadher Parivar directory account. Open it yourself and don't forward it (works once, for 7 days): ${link}`
+    : `જય માતાજી 🙏 Please fill in your details in the Vadher Parivar directory (link works once, for 7 days): ${link}`;
   return (
     <div className="w-full space-y-2 rounded-lg border border-gold-300 bg-gold-100/50 p-3 text-sm">
       <div className="break-all font-mono text-xs">{link}</div>
@@ -49,7 +64,11 @@ export default function InviteButton({ personId, phone, name, label = "Send form
           {copied ? "Copied ✓" : "Copy link"}
         </Button>
       </div>
-      <p className="text-xs text-muted">Whoever opens this link can set a password and fill in this person&apos;s details. Send it only to them.</p>
+      <p className="text-xs text-muted">
+        {reset
+          ? "Whoever opens this link replaces this person's password and can log in as them. Send it only to this person, on their own number."
+          : "Whoever opens this link can set a password and fill in this person's details. Send it only to them."}
+      </p>
     </div>
   );
 }

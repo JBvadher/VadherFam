@@ -359,3 +359,14 @@ def test_open_link_cannot_claim_an_admin_number(api):
     common.app_table().delete_item(Key={"pk": f"password#{ADMIN}", "sk": "password"})
     assert auth.get_member(ADMIN) is None
     assert call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "phone": ADMIN, "password": PW})[0] == 409
+
+
+def test_no_password_link_for_admin_accounts(api):
+    api_mod, _ = api
+    tok = admin_token(api_mod)
+    # the admin's own number (also an AdminPhones number)
+    assert call(api_mod, "POST", "/api/admin/invite", {"phone": ADMIN}, token=tok)[0] == 400
+    # an admin made on the website
+    signup(api_mod, UNLISTED)
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "admin"}, token=tok)[0] == 200
+    assert call(api_mod, "POST", "/api/admin/invite", {"phone": UNLISTED}, token=tok)[0] == 400
