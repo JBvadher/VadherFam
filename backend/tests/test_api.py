@@ -339,3 +339,11 @@ def test_new_member_without_family_starts_one(api):
     # a second new family is for admins only
     assert call(api_mod, "POST", "/api/person/save", {"new_household": True, "person": {"full_name": "x"}},
                 token=user)[0] == 403
+
+
+def test_lookup_rejects_places_with_other_names():
+    from handlers.geo import names_match
+    assert names_match("Jala Vihar Society, Anand", "Jala Vihar, Anand, Gujarat")
+    assert not names_match("Jala Vihar Society, Anand", "Dev Vihar, Anand, Gujarat")
+    assert not names_match("Prasthan Society, Anand", "Prathan Parlour, Anand")
+    assert not names_match("Society, Anand", "Any Society, Anand")

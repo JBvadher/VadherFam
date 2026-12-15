@@ -14,7 +14,7 @@ import os
 import re
 
 from . import common
-from .translit import to_latin
+from .translit import loose_key, to_latin
 
 GOOD_TYPES = {
     "PointAddress": "address", "InterpolatedAddress": "address", "SecondaryAddress": "address",
@@ -24,6 +24,24 @@ GOOD_TYPES = {
 RANK = {"address": 0, "landmark": 1, "street": 2, "area": 3}
 LANDMARK_WORDS = r"(સામે|પાસે|પાછળ|નજીક|બાજુમાં|ની બાજુમાં|opp\.?|opposite|near|behind|nr\.?)"
 GUJ_DIGITS = str.maketrans("૦૧૨૩૪૫૬૭૮૯", "0123456789")
+
+
+GENERIC = {"society", "soc", "residency", "residence", "park", "nagar", "road", "marg", "near", "opp", "opposite",
+           "behind", "flat", "flats", "apartment", "apartments", "bungalow", "bungalows", "banglo", "banglojh", "tenament",
+           "tenaments", "complex", "street", "gali", "chowk", "colony", "vihar", "plot", "sector", "india", "gujarat",
+           "anand", "nadiad", "rajkot", "vidyanagar", "karamsad", "vallabh", "city", "village", "gam", "taluka", "dist"}
+
+
+def _words(text: str) -> set[str]:
+    latin = to_latin(text) if re.search(r"[\u0A80-\u0AFF]", text) else text
+    return {loose_key(w) for w in re.findall(r"[A-Za-z]{4,}", latin) if w.lower() not in GENERIC} - {""}
+
+
+def names_match(query: str, title: str) -> bool:
+    """The found place must share a distinctive word with what we searched for (not just "Society")."""
+    want = _words(query.split(",")[0]) or _words(query)
+    got = _words(title)
+    return bool(want) and any(w in got or any(w[:5] == g[:5] for g in got if len(g) >= 5) for w in want)
 
 
 def enabled() -> bool:
@@ -66,7 +84,7 @@ def _client():
     return boto3.client("geo-places", region_name=os.environ.get("GEO_REGION", os.environ.get("AWS_REGION", "ap-south-1")))
 
 
-def geocode(address: str, city: str = "", near: tuple[float, float] | None = None, max_km: float = 25.0,
+def geocode(address: str, city: str = "", near: tuple[float, float] | None = None, max_km: float = 10.0,
             client=None) -> dict | None:
     """Returns {lat, lng, precision, label, query} or None."""
     if not enabled() or not (address or "").strip():
@@ -90,6 +108,8 @@ def geocode(address: str, city: str = "", near: tuple[float, float] | None = Non
             lng, lat = item["Position"][:2]
             if near and km(near, (lat, lng)) > max_km:
                 continue
+            if precision in ("address", "landmark", "street") and not names_match(q, item.get("Title", "")):
+                continue  # e.g. "Jala Vihar" must not land on "Dev Vihar"
             found = {"lat": round(lat, 6), "lng": round(lng, 6), "precision": precision,
                      "label": item.get("Title", "")[:120], "query": q}
             if best is None or RANK[precision] < RANK[best["precision"]]:
