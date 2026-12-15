@@ -14,7 +14,7 @@ const BLOOD = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 function initial(p?: Person): Values {
   const v: Values = {};
   const keys = [
-    "full_name", "full_name_en", "gender", "birth_date", "birth_year", "marital_status", "father_or_husband", "relation_to_head",
+    "full_name", "full_name_en", "gender", "birth_date", "anniversary_date", "birth_year", "marital_status", "father_or_husband", "relation_to_head",
     "relation_en", "education", "education_detail", "occupation_type", "occupation", "business_name", "business_details",
     "work_place", "mobile", "whatsapp", "email", "blood_group", "about", "address_text", "city", "country", "inlaws_text",
   ] as const;
@@ -137,6 +137,7 @@ export default function ProfileForm({
             </select>
           </Field>
           {text("birth_date", "જન્મ તારીખ · Date of birth", { type: "date" }, "Only you, your family and admins see the full date; others see the age.")}
+          {text("anniversary_date", "લગ્નતિથિ · Wedding anniversary", { type: "date" }, "Optional. Used only for the community's greetings list.")}
           <Field label="લગ્ન · Marital status">
             <select value={String(v.marital_status)} onChange={set("marital_status")} className={inputCls}>
               <option value="">—</option>

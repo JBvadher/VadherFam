@@ -1,7 +1,8 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import admin, auth, common, community, directory, helpreq, invites, passwords, profiles, tree
+from . import (admin, auth, board, common, community, directory, helpreq, invites, passwords, profiles, registers, tree,
+               villages)
 
 PUBLIC = {
     ("POST", "/api/auth/code"): auth.route_request_code,
@@ -32,6 +33,16 @@ MEMBERS = {
     ("POST", "/api/help/give"): helpreq.route_give,
     ("POST", "/api/help/confirm"): helpreq.route_confirm,
     ("POST", "/api/help/spend"): helpreq.route_spend,
+    ("GET", "/api/registers"): registers.route_list,
+    ("POST", "/api/registers/save"): registers.route_save,
+    ("POST", "/api/registers/remove"): registers.route_remove,
+    ("POST", "/api/registers/checkin"): registers.route_checkin,
+    ("GET", "/api/board"): board.route_list,
+    ("POST", "/api/board/post"): board.route_post,
+    ("POST", "/api/board/remove"): board.route_remove,
+    ("POST", "/api/board/rsvp"): board.route_rsvp,
+    ("GET", "/api/villages"): villages.route_list,
+    ("GET", "/api/village"): villages.route_one,
 }
 ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
@@ -45,6 +56,10 @@ ADMINS = {
     ("GET", "/api/admin/tree"): tree.route_tree,
     ("POST", "/api/admin/help/review"): helpreq.route_review,
     ("POST", "/api/admin/help/close"): helpreq.route_close,
+    ("GET", "/api/admin/board"): board.route_pending,
+    ("POST", "/api/admin/board/review"): board.route_review,
+    ("POST", "/api/admin/village"): villages.route_save,
+    ("GET", "/api/admin/birthdays"): villages.route_birthdays,
 }
 
 

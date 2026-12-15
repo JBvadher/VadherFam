@@ -122,12 +122,12 @@ PERSON_FIELDS = ("id", "household_id", "member_no", "full_name", "full_name_en",
                  "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
                  "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
                  "email", "blood_group", "about", "address_text", "city", "country", "source", "inlaws_text")
-PRIVATE_FIELDS = ("birth_date", "hide_contact", "hidden")
+PRIVATE_FIELDS = ("birth_date", "anniversary_date", "hide_contact", "hidden")
 CONTACT_FIELDS = ("mobile", "whatsapp", "email")
 # what each "hide" choice removes for people outside the family (admins and the family still see it)
 HIDE_GROUPS = {
     "contact": CONTACT_FIELDS,
-    "birth": ("birth_year", "birth_date"),
+    "birth": ("birth_year", "birth_date", "anniversary_date"),
     "address": ("address_text", "city", "country"),
     "work": ("occupation", "occupation_type", "occupation_from_list", "business_name", "business_details", "work_place"),
     "education": ("education", "education_detail"),

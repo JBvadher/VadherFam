@@ -1,0 +1,43 @@
+# Community features
+
+Everything here is for approved members only, and nothing is shown about a person unless they or their
+family chose to add it.
+
+## Registers (`/registers?kind=…`, `handlers/registers.py`)
+
+| Register | Who can add | Who can see |
+| --- | --- | --- |
+| Blood donors (group, city, last donation) | the person, their family, or an admin | all members |
+| Volunteers (how they can help, city) | same | all members |
+| Student mentors (subjects or careers) | same | all members |
+| Elders who would like a call or visit | same | admins and active volunteers; a family sees its own listing |
+
+- A listing shows the number given in the listing, not the directory's number.
+- "Show on the list" can be unticked to pause a listing; it is then seen only by the family.
+- Volunteers and admins can note a check-in on an elder (date, who, a short note).
+
+## Board (`/board?kind=…`, `handlers/board.py`)
+
+News (condolence, wedding, birth, achievement), events, businesses, jobs and internships, scholarships.
+
+- A member's post waits until an admin approves it; an admin's own post shows at once.
+- An admin who doesn't approve must give a reason, which the member sees.
+- The poster or an admin can take a post down. Rows are kept for the record, not deleted.
+- Events take RSVPs (coming / maybe / can't come, with the number of people).
+- Links must be `https://`. Businesses and jobs need a number, a link or "how to apply".
+- 10 posts per member per day.
+
+## Villages (`/villages`, `handlers/villages.py`)
+
+Families grouped by native village (વતન), linked to each head of family. Admins write the temple, history
+and notes.
+
+## Greetings (`/admin` → Greetings)
+
+Birthdays and wedding anniversaries for a day (default today in India), from dates families entered on
+profiles, with a message ready to share on WhatsApp. People who hid their birth details are left out. The
+printed lists only give birth years, so the list fills up as families add dates.
+
+## Not in this round
+
+Matrimony is left out for now and will be revisited.

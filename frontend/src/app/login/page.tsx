@@ -1,5 +1,8 @@
 "use client";
 
+import Emblem from "@/components/Emblem";
+import { bi } from "@/lib/lang";
+
 import Link from "next/link";
 import { useState } from "react";
 import { api, go, isApproved, token, type Member } from "@/lib/api";
@@ -72,11 +75,9 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md">
       <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full border-2 border-gold-500 bg-maroon-700 font-serif text-3xl font-bold text-gold-100 shadow">
-          ર
-        </div>
+        <Emblem size={64} className="mx-auto mb-3 drop-shadow" />
         <h1 className="font-serif text-3xl font-bold text-maroon-800">રાજપૂત નાડોદા પરિવાર</h1>
-        <p className="font-serif text-gold-700">Rajput Nadoda Parivar · Community Directory</p>
+        <p className="font-serif text-gold-700">{bi("સભ્યોની પરિવાર નિર્દેશિકા · Rajput Nadoda Parivar · Community Directory")}</p>
       </div>
       <Card>
         <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-gold-100 p-1 text-sm font-semibold">
