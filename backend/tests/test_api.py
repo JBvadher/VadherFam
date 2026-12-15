@@ -431,6 +431,19 @@ def test_super_admin_comes_only_from_deploy_settings(api, monkeypatch):
     assert st == 200 and out["member"]["role"] == "admin"
 
 
+def test_old_reset_link_stops_once_the_user_becomes_admin(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    ADMIN2, USER = "919800000031", "919800000032"
+    signup(api_mod, ADMIN2, ip="4.4.4.1")
+    signup(api_mod, USER, ip="4.4.4.2")
+    assert _role(api_mod, sup, ADMIN2, "admin") == 200
+    assert _role(api_mod, sup, USER, "member") == 200
+    adm = call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN2, "password": PW})[1]["token"]
+    st, out = call(api_mod, "POST", "/api/admin/invite", {"phone": USER}, token=adm)
+    assert st == 200
+    assert _role(api_mod, sup, USER, "admin") == 200
+    assert call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "password": "another-pass-88"})[0] == 409
 def _approved(api_mod, sup, phone, person_id=None):
     signup(api_mod, phone, ip=f"5.5.{phone[-2]}.{phone[-1]}")
     if person_id:

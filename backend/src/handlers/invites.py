@@ -98,6 +98,11 @@ def route_accept(event: dict) -> dict:
         return common.response(400, {"error": problem})
     if inv.get("phone") and inv["phone"] in auth.admin_phones():
         return common.response(409, {"error": "This link can't be used. Ask the super admin."})
+    if inv.get("phone") and common.is_admin(auth.get_member(inv["phone"])) and \
+            not common.is_super(auth.get_member(inv.get("created_by", ""))):
+        # the account became an admin after the link was made: only a super admin's link may reset it now
+        common.audit(inv["phone"], "refused_invite", inv["phone"], by=inv.get("created_by"))
+        return common.response(409, {"error": "This link can't be used any more. Ask the super admin for a new one."})
     if not inv.get("phone") and (phone in auth.admin_phones() or auth.get_member(phone) or passwords.has_password(phone)):
         # an open link must never take over someone else's existing account
         return common.response(409, {"error": "This number already has an account. Ask an admin for a link made for this number."})
