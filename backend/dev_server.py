@@ -63,10 +63,10 @@ class H(BaseHTTPRequestHandler):
         r = api.handler(event)
         self.send_response(r["statusCode"])
         self._cors()
-        for k, v in r["headers"].items():
+        for k, v in (r.get("headers") or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(r["body"].encode())
+        self.wfile.write((r.get("body") or "").encode())
 
     def do_GET(self):  # noqa: N802
         self._handle("GET")

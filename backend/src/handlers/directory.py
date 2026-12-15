@@ -1,19 +1,40 @@
-"""Read side of the directory: search, person pages, map counts. Members only.
+"""Read side of the directory: search, person pages, map points. Members only.
 
 The whole directory (a few thousand people) is read into memory and cached for a short time,
 which keeps search simple and cheap on DynamoDB.
+
+Rows in the directory table:
+  PERSON#<id> / PERSON   from the printed list (import) or added on the website (id starts with "W-")
+  PERSON#<id> / EDIT     changes made on the website; laid over the PERSON row, never touched by the import
+  PERSON#<id> / GEO      map position of the person's own address (when it differs from the household's)
+  HH#<id>     / HH, EDIT, GEO   the same for households
+  PHONE#<digits> / PHONE numbers printed in the list;  PLACE#, TERM#  reference data
 """
 from __future__ import annotations
 
 import re
 import time
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 from . import common
-from .translit import loose_key
+from .translit import loose_key, to_latin
 
-CACHE_SECONDS = 120
+CACHE_SECONDS = 30
 _cache: dict = {"at": 0.0, "data": None}
+
+
+def invalidate() -> None:
+    _cache.update(at=0.0, data=None)
+
+
+def _apply(base: dict, edit: dict | None) -> dict:
+    out = dict(base)
+    for k, v in ((edit or {}).get("fields") or {}).items():
+        if v is None or v == "" or v == []:
+            out.pop(k, None)
+        else:
+            out[k] = v
+    return out
 
 
 def load(force: bool = False) -> dict:
@@ -27,30 +48,80 @@ def load(force: bool = False) -> dict:
         if "LastEvaluatedKey" not in page:
             break
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+    base_p, base_h, edits, geos = {}, {}, {}, {}
     data = {"people": {}, "households": {}, "places": {}, "terms": [], "phones": defaultdict(list)}
     for it in items:
-        kind = it.get("sk")
+        pk, kind = str(it.get("pk", "")), it.get("sk")
         if kind == "PERSON":
-            data["people"][it["id"]] = it
+            base_p[it["id"]] = it
         elif kind == "HH":
-            data["households"][it["id"]] = it
+            base_h[it["id"]] = it
+        elif kind == "EDIT":
+            edits[pk] = it
+        elif kind == "GEO":
+            geos[pk] = it
         elif kind == "PLACE":
             data["places"][it["id"]] = it
         elif kind == "TERM":
             data["terms"].append(it)
-        elif str(it.get("pk", "")).startswith("PHONE#"):
+        elif pk.startswith("PHONE#"):
             data["phones"][it["household_id"]].append(it.get("display", ""))
+    for hid, h in base_h.items():
+        h = _apply(h, edits.get(f"HH#{hid}"))
+        h["geo"] = geos.get(f"HH#{hid}")
+        if h.get("phones"):  # numbers edited on the website replace the printed ones
+            data["phones"][hid] = list(h["phones"])
+        data["households"][hid] = h
     for hid in data["phones"]:
-        data["phones"][hid].sort()
+        data["phones"][hid] = sorted(dict.fromkeys(data["phones"][hid]))
+    for pid, p in base_p.items():
+        p = _apply(p, edits.get(f"PERSON#{pid}"))
+        if p.get("removed"):
+            continue
+        p["geo"] = geos.get(f"PERSON#{pid}")
+        p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
+        data["people"][pid] = p
     _cache.update(at=time.time(), data=data)
     return data
 
 
-# --- shaping -------------------------------------------------------------------------------
+def search_text(p: dict, h: dict, data: dict) -> str:
+    name = p.get("full_name") or ""
+    name_en = p.get("full_name_en") or to_latin(name)
+    native = place_label(data, h.get("native_place_id"))
+    parts = [name, name_en, loose_key(name_en), p.get("education"), p.get("education_detail"), p.get("occupation"),
+             p.get("occupation_type"), p.get("business_name"), p.get("business_details"), p.get("work_place"),
+             p.get("address_text"), p.get("city"), h.get("residence_text"), to_latin(h.get("residence_text") or ""),
+             h.get("city"), p.get("relation_to_head"), p.get("relation_en"),
+             native and native["name_gu"], native and native["name_en"]]
+    return " ".join(str(x) for x in parts if x).lower()
+
+
+# --- who may see and change what ---------------------------------------------------------------
+
+def can_edit_household(member: dict, hid: str | None) -> bool:
+    if member.get("role") == "admin":
+        return True
+    return bool(hid) and member.get("role") == "member" and member.get("household_id") == hid
+
+
+def can_edit_person(member: dict, p: dict) -> bool:
+    if member.get("role") == "admin":
+        return True
+    if member.get("role") != "member":
+        return False
+    return member.get("person_id") == p.get("id") or can_edit_household(member, p.get("household_id"))
+
+
+# --- shaping -------------------------------------------------------------------------------------
 
 PERSON_FIELDS = ("id", "household_id", "member_no", "full_name", "full_name_en", "surname", "first_name",
-                 "father_or_husband", "relation_to_head", "relation_en", "gender", "birth_text", "birth_year",
-                 "education", "marital_status", "is_deceased")
+                 "father_or_husband", "relation_to_head", "relation_en", "gender", "birth_year", "education",
+                 "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
+                 "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
+                 "email", "blood_group", "about", "address_text", "city", "country", "source")
+PRIVATE_FIELDS = ("birth_date", "hide_contact")
+CONTACT_FIELDS = ("mobile", "whatsapp", "email")
 
 
 def place_label(data: dict, pid: str | None) -> dict | None:
@@ -58,12 +129,50 @@ def place_label(data: dict, pid: str | None) -> dict | None:
     return {"id": p["id"], "name_gu": p["name_gu"], "name_en": p["name_en"]} if p else None
 
 
-def person_out(data: dict, p: dict) -> dict:
+def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
+    """Best known map position: own address > household pin set by hand > household address > place pin."""
+    if p and p.get("geo") and p.get("address_text"):
+        g = p["geo"]
+        return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
+    if h.get("lat") not in (None, "") and h.get("lng") not in (None, ""):
+        return {"lat": float(h["lat"]), "lng": float(h["lng"]), "precision": "pin", "label": h.get("pin_label")}
+    if h.get("geo"):
+        g = h["geo"]
+        return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
+    for pid in (h.get("residence_place_id"), h.get("native_place_id")):
+        pl = data["places"].get(pid or "")
+        if pl and pl.get("lat") is not None:
+            return {"lat": float(pl["lat"]), "lng": float(pl["lng"]),
+                    "precision": "village" if pl.get("approximate") else "town", "label": pl["name_en"]}
+    return None
+
+
+def household_out(data: dict, h: dict, viewer: dict | None = None) -> dict:
+    return {
+        "id": h.get("id"), "source": h.get("source"), "occupation_text": h.get("occupation_text"),
+        "inlaws_text": h.get("inlaws_text"), "residence_text": h.get("residence_text"), "city": h.get("city"),
+        "note": h.get("note"),
+        "residence": place_label(data, h.get("residence_place_id")),
+        "native": place_label(data, h.get("native_place_id")),
+        "phones": data["phones"].get(h.get("id", ""), []),
+        "location": location(data, h),
+        "can_edit": bool(viewer) and can_edit_household(viewer, h.get("id")),
+    }
+
+
+def person_out(data: dict, p: dict, viewer: dict | None = None) -> dict:
     h = data["households"].get(p.get("household_id", ""), {})
     out = {k: p.get(k) for k in PERSON_FIELDS}
+    editable = bool(viewer) and can_edit_person(viewer, p)
+    if p.get("hide_contact") and not editable:
+        for k in CONTACT_FIELDS:
+            out[k] = None
+    if editable:
+        for k in PRIVATE_FIELDS:
+            out[k] = p.get(k)
+    out["can_edit"] = editable
     out["household"] = {
         "id": h.get("id"),
-        "occupation_text": h.get("occupation_text"),
         "residence_text": h.get("residence_text"),
         "residence": place_label(data, h.get("residence_place_id")),
         "phones": data["phones"].get(h.get("id", ""), []),
@@ -71,7 +180,7 @@ def person_out(data: dict, p: dict) -> dict:
     return out
 
 
-# --- search --------------------------------------------------------------------------------
+# --- search --------------------------------------------------------------------------------------
 
 def _is_latin(s: str) -> bool:
     return all(32 <= ord(c) < 127 for c in s)
@@ -95,7 +204,12 @@ def _word_match(text: str, word: str) -> bool:
     return w in text
 
 
-def search(data: dict, q: str = "", place: str = "", surname: str = "") -> tuple[list[dict], dict | None]:
+def work_text(p: dict) -> str:
+    return " ".join(str(p.get(k) or "") for k in ("occupation", "occupation_type", "business_name",
+                                                   "business_details", "education", "education_detail")).lower()
+
+
+def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None):
     term = find_term(q, data["terms"])
     tokens = [] if term else [t for t in q.strip().lower().split() if t][:6]
     out = []
@@ -107,12 +221,13 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "") -> tuple
             continue
         if surname and p.get("surname") != surname:
             continue
-        text = p.get("search_text", "")
         if term:
+            # profession words only look at the person's own work and studies, not the rest of the family's
             words = [term["code"], term["label_en"], term["label_gu"], *term.get("synonyms", [])]
-            if not any(_word_match(text, w) for w in words):
+            if not any(_word_match(work_text(p), w) for w in words):
                 continue
         else:
+            text = p.get("search_text", "")
             ok = True
             for tok in tokens:
                 forms = {tok, loose_key(tok)} if _is_latin(tok) else {tok}
@@ -122,11 +237,11 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "") -> tuple
             if not ok:
                 continue
         out.append(p)
-    out.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 0)))
-    return [person_out(data, p) for p in out[:200]], term
+    out.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 99)))
+    return [person_out(data, p, viewer) for p in out[:200]], term
 
 
-# --- routes --------------------------------------------------------------------------------
+# --- routes --------------------------------------------------------------------------------------
 
 def route_search(event: dict, member: dict) -> dict:
     qs = common.query_of(event)
@@ -134,10 +249,15 @@ def route_search(event: dict, member: dict) -> dict:
     if not (q.strip() or place or surname):
         return common.response(400, {"error": "Type something to search."})
     data = load()
-    people, term = search(data, q, place, surname)
+    people, term = search(data, q, place, surname, member)
     common.audit(member["phone"], "search", q, place=place, surname=surname, results=len(people))
     t = {"label_en": term["label_en"], "label_gu": term["label_gu"]} if term else None
     return common.response(200, {"people": people, "term": t})
+
+
+def family_of(data: dict, hid: str) -> list[dict]:
+    return sorted((x for x in data["people"].values() if x.get("household_id") == hid),
+                  key=lambda x: int(x.get("member_no") or 99))
 
 
 def route_person(event: dict, member: dict) -> dict:
@@ -147,53 +267,71 @@ def route_person(event: dict, member: dict) -> dict:
     if not p:
         return common.response(404, {"error": "Not found."})
     h = data["households"].get(p.get("household_id", ""), {})
-    family = sorted((x for x in data["people"].values() if x.get("household_id") == p.get("household_id")),
-                    key=lambda x: int(x.get("member_no") or 0))
     common.audit(member["phone"], "view_person", pid)
     return common.response(200, {
-        "person": person_out(data, p),
-        "household": {
-            "id": h.get("id"), "source": h.get("source"), "occupation_text": h.get("occupation_text"),
-            "inlaws_text": h.get("inlaws_text"), "residence_text": h.get("residence_text"), "note": h.get("note"),
-            "residence": place_label(data, h.get("residence_place_id")),
-            "native": place_label(data, h.get("native_place_id")),
-            "phones": data["phones"].get(h.get("id", ""), []),
-        },
-        "family": [{k: x.get(k) for k in PERSON_FIELDS} for x in family],
+        "person": person_out(data, p, member),
+        "household": household_out(data, h, member),
+        "family": [person_out(data, x, member) for x in family_of(data, p.get("household_id", ""))],
     })
 
 
+def map_points(data: dict) -> list[dict]:
+    """One point per distinct position, with how many households and people live there."""
+    points: dict[tuple, dict] = {}
+    for p in data["people"].values():
+        if p.get("is_deceased"):
+            continue
+        h = data["households"].get(p.get("household_id", ""), {})
+        loc = location(data, h, p)
+        if not loc:
+            continue
+        key = (round(loc["lat"], 5), round(loc["lng"], 5))
+        pt = points.setdefault(key, {"lat": key[0], "lng": key[1], "households": set(), "people": 0,
+                                     "labels": set(), "precision": loc.get("precision")})
+        pt["households"].add(h.get("id") or p["id"])
+        pt["people"] += 1
+        res = place_label(data, h.get("residence_place_id"))
+        if loc.get("label"):
+            pt["labels"].add(loc["label"])
+        elif res:
+            pt["labels"].add(res["name_en"])
+    out = []
+    for pt in points.values():
+        out.append({**pt, "households": len(pt["households"]), "labels": sorted(pt["labels"])[:3]})
+    out.sort(key=lambda x: -x["people"])
+    return out
+
+
 def place_counts(data: dict) -> list[dict]:
-    people = Counter()
-    households = Counter()
-    for h in data["households"].values():
-        if h.get("residence_place_id"):
-            households[h["residence_place_id"]] += 1
+    """Totals per town or village (households first, then people), for the home page."""
+    hh, people = defaultdict(set), defaultdict(int)
     for p in data["people"].values():
         h = data["households"].get(p.get("household_id", ""), {})
-        if h.get("residence_place_id") and not p.get("is_deceased"):
-            people[h["residence_place_id"]] += 1
+        pid = h.get("residence_place_id")
+        if pid and not p.get("is_deceased"):
+            hh[pid].add(h["id"])
+            people[pid] += 1
     out = []
-    for pid, n in people.most_common():
+    for pid in sorted(hh, key=lambda k: (-len(hh[k]), -people[k])):
         pl = data["places"].get(pid, {})
-        out.append({
-            "id": pid, "name_gu": pl.get("name_gu", pid), "name_en": pl.get("name_en", pid),
-            "lat": pl.get("lat"), "lng": pl.get("lng"), "approximate": bool(pl.get("approximate")),
-            "people": n, "households": households[pid],
-        })
+        out.append({"id": pid, "name_gu": pl.get("name_gu", pid), "name_en": pl.get("name_en", pid),
+                    "households": len(hh[pid]), "people": people[pid]})
     return out
 
 
 def route_places(event: dict, member: dict) -> dict:
-    return common.response(200, {"places": place_counts(load())})
+    data = load()
+    return common.response(200, {"points": map_points(data), "places": place_counts(data)})
 
 
 def route_overview(event: dict, member: dict) -> dict:
     data = load()
     surnames = sorted({p.get("surname") for p in data["people"].values() if p.get("surname")})
+    me = data["people"].get(member.get("person_id") or "")
     return common.response(200, {
-        "people": len(data["people"]),
         "households": len(data["households"]),
+        "people": len(data["people"]),
         "places": place_counts(data),
         "surnames": surnames,
+        "me": person_out(data, me, member) if me else None,
     })

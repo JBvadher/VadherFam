@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, ApiError, token, type Member } from "./api";
+import { api, ApiError, go, token, type Member, type Role } from "./api";
 
 let cached: Promise<Member | null> | null = null;
 
@@ -26,12 +26,12 @@ export function useMember() {
 }
 
 /** For pages only approved members may open. */
-export function useRequireMember(roles: Member["role"][] = ["member", "admin"]) {
+export function useRequireMember(roles: Role[] = ["member", "admin"]) {
   const s = useMember();
   useEffect(() => {
     if (s.loading) return;
-    if (!s.member) window.location.assign("/login/");
-    else if (!roles.includes(s.member.role)) window.location.assign(s.member.role === "admin" || s.member.role === "member" ? "/" : "/pending/");
+    if (!s.member) go("/login/");
+    else if (!roles.includes(s.member.role)) go(s.member.role === "admin" || s.member.role === "member" ? "/" : "/pending/");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.loading, s.member]);
   const ok = !!s.member && roles.includes(s.member.role);

@@ -117,17 +117,20 @@ def ensure_member(phone: str) -> dict:
 
 
 def public_member(m: dict) -> dict:
-    return {k: m.get(k) for k in ("phone", "role", "household_id", "claimed_name", "join_note", "created_at")}
+    return {k: m.get(k) for k in ("phone", "role", "household_id", "person_id", "claimed_name", "join_note",
+                                  "listed_household", "created_at", "approved_by")}
 
 
 # --- sessions ----------------------------------------------------------------------------
 
-def create_session(phone: str, ip: str) -> str:
+def create_session(phone: str, ip: str, version: int | None = None) -> str:
+    if version is None:
+        version = int((get_member(phone) or {}).get("session_version", 0))
     token = secrets.token_urlsafe(32)
     now = common.now_utc().isoformat()
     common.app_table().put_item(Item={
         "pk": f"session#{_h(token)}", "sk": "session", "phone": phone, "created_at": now, "last_seen": now,
-        "ip": ip, "ttl": int(time.time()) + SESSION_DAYS * 86400,
+        "ip": ip, "v": version, "ttl": int(time.time()) + SESSION_DAYS * 86400,
     })
     return token
 
@@ -150,12 +153,25 @@ def session_from_event(event: dict) -> dict | None:
     return item
 
 
+def current_member(event: dict) -> dict | None:
+    """The logged-in member, or None. A password change logs out older sessions (session version)."""
+    s = session_from_event(event)
+    if not s:
+        return None
+    m = get_member(s["phone"])
+    if not m or int(s.get("v", 0)) != int(m.get("session_version", 0)) or m.get("role") == "blocked":
+        return None
+    return m
+
+
 def require_member(event: dict, roles=("member", "admin")):
     """Returns (member, None) or (None, error response)."""
     s = session_from_event(event)
     if not s:
         return None, common.response(401, {"error": "Please log in."})
-    m = get_member(s["phone"])
+    m = current_member(event)
+    if not m:
+        return None, common.response(401, {"error": "Please log in again."})
     if not m or m.get("role") not in roles:
         return None, common.response(403, {"error": "Your access is waiting for approval.", "role": (m or {}).get("role")})
     return m, None
@@ -185,10 +201,9 @@ def route_verify(event: dict) -> dict:
 
 
 def route_me(event: dict) -> dict:
-    s = session_from_event(event)
-    if not s:
+    m = current_member(event)
+    if not m:
         return common.response(401, {"error": "Please log in."})
-    m = get_member(s["phone"]) or {}
     return common.response(200, {"member": public_member(m)})
 
 
@@ -200,10 +215,10 @@ def route_logout(event: dict) -> dict:
 
 
 def route_join(event: dict) -> dict:
-    s = session_from_event(event)
-    if not s:
+    m = current_member(event)
+    if not m:
         return common.response(401, {"error": "Please log in."})
-    m = get_member(s["phone"])
+    s = {"phone": m["phone"]}
     if not m or m.get("role") != "pending":
         return common.response(400, {"error": "Nothing to request."})
     data = common.body_of(event)

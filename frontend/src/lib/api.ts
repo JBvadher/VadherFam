@@ -1,18 +1,35 @@
 "use client";
 
-const BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-const KEY = "vp_session";
+const API = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
+const KEY = "vadherfam_session";
+
+/** Full address of a page of this site (needed outside <Link>, e.g. window.location). */
+export function href(path: string) {
+  return BASE_PATH + path;
+}
+
+export function go(path: string) {
+  window.location.assign(href(path));
+}
+
+export type Role = "pending" | "member" | "admin" | "blocked";
 
 export type Member = {
   phone: string;
-  role: "pending" | "member" | "admin" | "blocked";
+  role: Role;
   household_id?: string;
+  person_id?: string;
   claimed_name?: string;
   join_note?: string;
+  listed_household?: string;
   created_at?: string;
+  approved_by?: string;
 };
 
-export type Place = { id: string; name_gu: string; name_en: string; lat?: number; lng?: number; approximate: boolean; people: number; households: number };
+export type PlaceRef = { id: string; name_gu: string; name_en: string };
+export type Place = PlaceRef & { people: number; households: number };
+export type MapPoint = { lat: number; lng: number; households: number; people: number; labels: string[]; precision?: string };
 
 export type Person = {
   id: string;
@@ -21,19 +38,50 @@ export type Person = {
   full_name: string;
   full_name_en?: string;
   surname?: string;
+  first_name?: string;
+  father_or_husband?: string;
   relation_to_head?: string;
   relation_en?: string;
-  birth_text?: string;
+  gender?: "M" | "F";
   birth_year?: number;
+  birth_date?: string;
   education?: string;
-  marital_status?: "married" | "unmarried";
-  household?: {
-    id: string;
-    occupation_text?: string;
-    residence_text?: string;
-    residence?: { id: string; name_gu: string; name_en: string } | null;
-    phones: string[];
-  };
+  education_detail?: string;
+  marital_status?: string;
+  is_deceased?: boolean;
+  occupation?: string;
+  occupation_type?: string;
+  occupation_from_list?: boolean;
+  business_name?: string;
+  business_details?: string;
+  work_place?: string;
+  mobile?: string;
+  whatsapp?: string;
+  email?: string;
+  blood_group?: string;
+  about?: string;
+  address_text?: string;
+  city?: string;
+  country?: string;
+  hide_contact?: boolean;
+  source?: string;
+  can_edit?: boolean;
+  household?: { id: string; residence_text?: string; residence?: PlaceRef | null; phones: string[] };
+};
+
+export type Household = {
+  id: string;
+  source?: string;
+  occupation_text?: string;
+  inlaws_text?: string;
+  residence_text?: string;
+  city?: string;
+  note?: string;
+  residence?: PlaceRef | null;
+  native?: PlaceRef | null;
+  phones: string[];
+  location?: { lat: number; lng: number; precision?: string; label?: string } | null;
+  can_edit?: boolean;
 };
 
 export class ApiError extends Error {
@@ -51,11 +99,16 @@ export const token = {
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; query?: Record<string, string> } = {}): Promise<T> {
   const qs = opts.query ? "?" + new URLSearchParams(Object.entries(opts.query).filter(([, v]) => v)).toString() : "";
   const t = token.get();
-  const res = await fetch(`${BASE}${path}${qs}`, {
-    method: opts.method ?? (opts.body ? "POST" : "GET"),
-    headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}${qs}`, {
+      method: opts.method ?? (opts.body ? "POST" : "GET"),
+      headers: { "content-type": "application/json", ...(t ? { authorization: `Bearer ${t}` } : {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your internet and try again.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error || "Something went wrong.");
   return data as T;
@@ -65,11 +118,11 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 export function handleAuthError(e: unknown) {
   if (e instanceof ApiError && e.status === 401) {
     token.clear();
-    window.location.assign("/login/");
+    go("/login/");
     return true;
   }
-  if (e instanceof ApiError && e.status === 403) {
-    window.location.assign("/pending/");
+  if (e instanceof ApiError && e.status === 403 && /approval/i.test(e.message)) {
+    go("/pending/");
     return true;
   }
   return false;

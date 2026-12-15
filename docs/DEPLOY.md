@@ -1,4 +1,4 @@
-# Deploy to AWS, step by step (Mac)
+# Deploy, step by step (Mac)
 
 Everything runs in **Mumbai (ap-south-1)**. Run these in Terminal on the computer you already use for
 AstroPulse (it has the AWS CLI and SAM set up). Replace `98XXXXXXXX` with your own mobile number.
@@ -21,8 +21,8 @@ git checkout main && git pull    # after the pull request is merged
 
 ## 2. Deploy the API and database
 
-Until DLT is approved, `SmsDryRun=true` keeps SMS switched off (no cost, no failed texts). Admins log in with
-number + password meanwhile.
+Until DLT is approved, `SmsDryRun=true` keeps SMS switched off (no cost, no failed texts). Everyone signs up and
+logs in with number + password meanwhile, and an admin approves each new account.
 
 ```bash
 cd backend
@@ -59,32 +59,29 @@ Quick check (should print a JSON error asking you to log in, which means the API
 curl -s "$API_URL/api/overview"; echo
 ```
 
-## 4. Website on AWS Amplify (console, about 5 minutes)
+## 4. Map positions for every home
 
-1. Open https://console.aws.amazon.com/amplify/ and switch the region (top right) to **Asia Pacific (Mumbai)**.
-2. **Create new app** → **GitHub** → **Next**. Allow AWS Amplify to access GitHub and pick the
-   **JBvadher/VadherFam** repository, branch **main**.
-3. Tick **My app is a monorepo** and type `frontend` as the root directory. Amplify finds `amplify.yml`.
-4. Open **Advanced settings** → **Environment variables** → add
-   `NEXT_PUBLIC_API_URL` = the `ApiUrl` value printed in step 2 (no slash at the end).
-5. **Next** → **Save and deploy**. When it finishes (3-5 min) you get an address like
-   `https://main.d1abc234xyz.amplifyapp.com`. Open it, choose **Admin? Log in with password**.
-6. Lock the API to that address (replace with yours) and redeploy:
+Looks up each family's address with Amazon Location Service (a few paise per address) and stores the position
+in DynamoDB. Run again after importing a new list. New addresses typed on the website are looked up automatically.
+
+```bash
+python scripts/geocode_households.py --table "$DIR_TABLE"
+```
+
+## 5. Website on GitHub Pages (https://jbvadher.github.io/VadherFam/)
+
+The workflow `.github/workflows/pages.yml` builds and publishes the site on every push to `main`. One-time setup:
+
+1. GitHub → repository **Settings → Pages** → Source: **GitHub Actions**.
+2. **Settings → Secrets and variables → Actions → Variables** → New variable `API_URL` = the `ApiUrl` from step 2.
+3. Let the API accept the site (and keep the old address working while you switch):
 
 ```bash
 cd backend
-sam deploy --parameter-overrides \
-  AllowedOrigin='https://main.d1abc234xyz.amplifyapp.com' \
-  AdminPhones='9198XXXXXXXX' \
-  SmsDryRun=true
+sam deploy --parameter-overrides AllowedOrigin='https://jbvadher.github.io' AdminPhones='9198XXXXXXXX' SmsDryRun=true
 ```
 
-If pages like `/login/` show "404" on Amplify, set the app to static hosting and redeploy:
-`aws amplify update-app --app-id <App ID from the console> --platform WEB --region ap-south-1`.
-
-Own domain later: Amplify → **Hosting → Custom domains** → add the domain, then use it as `AllowedOrigin`.
-
-## 5. Turn on SMS codes for everyone (after DLT)
+## 6. Turn on SMS codes for everyone (after DLT)
 
 1. **DLT (TRAI rule for every business SMS in India).** Register as a *Principal Entity* on one DLT portal,
    e.g. Jio TrueConnect (https://trueconnect.jio.com) or Vodafone Idea Vilpower (https://www.vilpower.in).
@@ -101,7 +98,7 @@ Own domain later: Amplify → **Hosting → Custom domains** → add the domain,
 
 ```bash
 sam deploy --parameter-overrides \
-  AllowedOrigin='https://main.d1abc234xyz.amplifyapp.com' AdminPhones='9198XXXXXXXX' \
+  AllowedOrigin='https://jbvadher.github.io' AdminPhones='9198XXXXXXXX' \
   SmsSenderId=VADHER DltEntityId=<PEID> DltTemplateId=<template ID> SmsDryRun=false
 ```
 

@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from boto3.dynamodb.conditions import Key
 
-from . import auth, common
+from . import auth, common, directory
 
 ROLES = ("pending", "member", "admin", "blocked")
 
@@ -57,3 +57,35 @@ def route_audit(event: dict, admin: dict) -> dict:
         {"at": e["sk"].split("#")[0], "phone": e.get("phone"), "action": e.get("action"), "target": e.get("target"),
          "detail": e.get("detail")} for e in out[:200]
     ]})
+
+
+def route_link(event: dict, admin: dict) -> dict:
+    """Tie a login to a person (and their family) in the directory, so they can edit their own details."""
+    data = common.body_of(event)
+    phone = common.phone_digits(str(data.get("phone", "")))
+    m = auth.get_member(phone) if phone else None
+    if not m:
+        return common.response(404, {"error": "No such login."})
+    pid = str(data.get("person_id") or "")
+    d = directory.load()
+    if pid:
+        p = d["people"].get(pid)
+        if not p:
+            return common.response(404, {"error": "Person not found."})
+        m["person_id"], m["household_id"] = pid, p.get("household_id", "")
+    else:
+        m.pop("person_id", None)
+        m["household_id"] = ""
+    common.app_table().put_item(Item=m)
+    common.audit(admin["phone"], "link_member", phone, person_id=pid)
+    return common.response(200, {"member": auth.public_member(m)})
+
+
+def route_lookup(event: dict, admin: dict) -> dict:
+    """Short list of people for the admin's "link to person" picker."""
+    q = common.query_of(event).get("q", "")[:60]
+    people, _ = directory.search(directory.load(), q, viewer=admin)
+    return common.response(200, {"people": [
+        {"id": p["id"], "full_name": p["full_name"], "full_name_en": p.get("full_name_en"),
+         "household_id": p["household_id"], "relation_en": p.get("relation_en"),
+         "residence": (p["household"].get("residence") or {}).get("name_en")} for p in people[:20]]})

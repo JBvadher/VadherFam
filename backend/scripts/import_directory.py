@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 
 from handlers.common import phone_digits  # noqa: E402
-from handlers.translit import loose_key, to_latin  # noqa: E402
+from handlers.translit import to_latin  # noqa: E402
 
 RESIDENCE_PLACES = [
     (r"કરમસદ", "karamsad"),
@@ -63,13 +63,14 @@ def clean(d: dict) -> dict:
 
 
 def build_items(data: dict, places: list, terms: list) -> list[dict]:
+    """Rows written by the import. Edits made on the website live in separate EDIT rows and are never touched."""
     items = [clean({"pk": f"PLACE#{p['id']}", "sk": "PLACE", **p}) for p in places]
     items += [clean({"pk": f"TERM#{t['code']}", "sk": "TERM", **t}) for t in terms]
     occupation = {}
     for h in data["households"]:
         hid, source, page, no, _head, _n, native, residence, inlaws, occ, phones, note = h
         native_id = match(native, NATIVE_PLACES)
-        occupation[hid] = occ or ""
+        occupation[hid] = occ if occ and occ.strip() not in ("-", "") else None
         items.append(clean({
             "pk": f"HH#{hid}", "sk": "HH", "id": hid, "source": source, "source_page": page, "printed_no": no,
             "native_place_id": native_id, "residence_place_id": match(residence, RESIDENCE_PLACES) or native_id,
@@ -81,17 +82,19 @@ def build_items(data: dict, places: list, terms: list) -> list[dict]:
                 items.append({"pk": f"PHONE#{d}", "sk": "PHONE", "household_id": hid, "display": value})
     for p in data["people"]:
         (pid, hid, no, name, surname, first, fh, rel, rel_en, gender, birth, kind, edu, status_gu, _status_en,
-         native, residence, _src) = p[:18]
-        name_en = to_latin(name)
-        search = " ".join(x for x in [name, name_en, loose_key(name_en), edu, occupation.get(hid), residence, native,
-                                      rel, rel_en, to_latin(residence or "")] if x).lower()
+         _native, _residence, _src) = p[:18]
+        head = int(no or 0) == 1
         items.append(clean({
             "pk": f"PERSON#{pid}", "sk": "PERSON", "id": pid, "household_id": hid, "member_no": no,
-            "full_name": name, "full_name_en": name_en, "surname": surname, "first_name": first,
+            "full_name": name, "full_name_en": to_latin(name), "surname": surname, "first_name": first,
             "father_or_husband": fh, "relation_to_head": rel, "relation_en": rel_en,
             "gender": gender if gender in ("M", "F") else None, "birth_text": birth, "birth_kind": kind,
             **parse_birth(birth, kind), "education": edu if edu and edu != "-" else None,
-            "marital_status": STATUS.get(status_gu), "search_text": search,
+            "marital_status": STATUS.get(status_gu),
+            # The list prints one line of work per family. It belongs to the head (and sometimes also names
+            # other members' jobs), so only the head carries it; everyone can fill in their own on the site.
+            "occupation": occupation.get(hid) if head else None,
+            "occupation_from_list": True if head and occupation.get(hid) else None,
         }))
     return items
 
