@@ -24,6 +24,7 @@ export default function Nav() {
     ["/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
   if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
+  if (member?.role === "superadmin") links.push(["/tree/", "પરિવાર વૃક્ષ", "Clan tree"]);
 
   return (
     <header className="sticky top-0 z-[1000] border-b-2 border-gold-500 bg-maroon-800 text-white shadow-md">

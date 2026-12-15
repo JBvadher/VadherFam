@@ -510,3 +510,15 @@ def test_activity_log_names_and_search(api):
     assert ev and all(e["phone"] == "919800000045" for e in ev) and ev[0]["name"] == "વાઢેર જયભાઈ દેવભાઈ"
     ev = call(api_mod, "GET", "/api/admin/audit", qs={"who": "jaybhai", "what": "search"}, token=sup)[1]["events"]
     assert ev and all(e["action"] == "search" for e in ev)
+
+
+def test_clan_tree_for_super_admin_only(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000046")
+    assert call(api_mod, "GET", "/api/admin/tree", token=usr)[0] == 403
+    st, out = call(api_mod, "GET", "/api/admin/tree", token=sup)
+    assert st == 200
+    families = [f for g in out["tree"] for v in g["villages"] for f in v["families"]]
+    head = next(f for f in families if f["id"] == "T-01-01")
+    assert [s["id"] for s in head["spouses"]] == ["T-01-02"]   # the wife sits beside her husband
