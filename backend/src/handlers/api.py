@@ -28,6 +28,8 @@ ADMINS = {
 def handler(event, _context=None):
     http = (event.get("requestContext") or {}).get("http") or {}
     key = (http.get("method", "GET"), event.get("rawPath") or http.get("path", ""))
+    if key[0] == "OPTIONS":  # the ANY route sends CORS preflights here; API Gateway adds the CORS headers
+        return {"statusCode": 204}
     try:
         if key in PUBLIC:
             return PUBLIC[key](event)

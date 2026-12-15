@@ -184,3 +184,9 @@ def test_password_login_is_admin_only_and_limited(api, monkeypatch):
         call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "nope-nope-nope"}, ip="7.7.7.7")
     # locked for the day even with the right password
     assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "admin-password-1"}, ip="8.8.8.8")[0] == 429
+
+
+def test_cors_preflight_succeeds():
+    from handlers import api
+    event = {"requestContext": {"http": {"method": "OPTIONS"}}, "rawPath": "/api/auth/password"}
+    assert api.handler(event)["statusCode"] == 204
