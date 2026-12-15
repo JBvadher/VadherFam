@@ -1,60 +1,63 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, handleAuthError, type Place } from "@/lib/api";
+import { api, handleAuthError, type MapPoint, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
+import { Card, Heading, Spinner, Title } from "@/components/ui";
 
 const PeopleMap = dynamic(() => import("@/components/PeopleMap"), {
   ssr: false,
-  loading: () => <div className="h-[60vh] animate-pulse rounded-xl bg-stone-200" />,
+  loading: () => <div className="h-[65vh] animate-pulse rounded-2xl bg-gold-100" />,
 });
+
+type Data = { points: MapPoint[]; places: Place[] };
 
 export default function MapPage() {
   const { ok } = useRequireMember();
-  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [d, setD] = useState<Data | null>(null);
   useEffect(() => {
-    if (ok) api<{ places: Place[] }>("/api/places").then((r) => setPlaces(r.places)).catch(handleAuthError);
+    if (ok) api<Data>("/api/places").then(setD).catch(handleAuthError);
   }, [ok]);
-  if (!ok) return null;
+  if (!ok || !d) return <Spinner />;
 
-  const all = places ?? [];
-  const onMap = all.filter((p) => p.lat != null && p.lng != null);
-  const total = all.reduce((s, p) => s + p.people, 0);
+  const hh = d.places.reduce((s, p) => s + p.households, 0);
+  const people = d.places.reduce((s, p) => s + p.people, 0);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">પરિવાર ક્યાં રહે છે · Where the family lives</h1>
-        <p className="text-sm text-stone-600">
-          {total} people in {all.length} places. Hover a dot to see how many people live there. Zoom out to see totals for Gujarat, India and the world.
-        </p>
-      </div>
-      {places ? <PeopleMap places={onMap} /> : <div className="h-[60vh] animate-pulse rounded-xl bg-stone-200" />}
-      <table className="w-full overflow-hidden rounded-xl bg-white text-sm shadow">
-        <thead className="bg-stone-100 text-left">
-          <tr>
-            <th className="p-2">ગામ / શહેર · Place</th>
-            <th className="p-2 text-right">People</th>
-            <th className="p-2 text-right">Households</th>
-          </tr>
-        </thead>
-        <tbody>
-          {all.map((p) => (
-            <tr key={p.id} className="border-t">
-              <td className="p-2">
-                <a href={`/search/?place=${p.id}`} className="text-orange-800 hover:underline">
-                  {p.name_gu} · {p.name_en}
-                </a>
-                {p.approximate && p.lat != null && <span className="ml-2 text-xs text-stone-500">(pin approximate)</span>}
-                {p.lat == null && <span className="ml-2 text-xs text-stone-500">(not on map yet)</span>}
-              </td>
-              <td className="p-2 text-right">{p.people}</td>
-              <td className="p-2 text-right">{p.households}</td>
+    <div className="space-y-5">
+      <Title
+        gu="પરિવાર ક્યાં રહે છે"
+        en="Where the family lives"
+        sub={`${hh} households · ${people} people. Each circle shows households (top) and people (below). Hover for the place; zoom out for Gujarat, India and the world.`}
+      />
+      <PeopleMap points={d.points} />
+      <Card>
+        <Heading>ગામ / શહેર પ્રમાણે · By town or village</Heading>
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-muted">
+            <tr>
+              <th className="py-2">Place</th>
+              <th className="py-2 text-right">Households</th>
+              <th className="py-2 text-right">People</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {d.places.map((p) => (
+              <tr key={p.id} className="border-t border-gold-100">
+                <td className="py-2">
+                  <Link href={`/search/?place=${p.id}`} className="text-maroon-800 hover:underline">
+                    {p.name_gu} · {p.name_en}
+                  </Link>
+                </td>
+                <td className="py-2 text-right font-semibold">{p.households}</td>
+                <td className="py-2 text-right">{p.people}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
     </div>
   );
 }

@@ -5,24 +5,28 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster";
 import "leaflet.markercluster/dist/MarkerCluster.css";
-import type { Place as PlaceCount } from "@/lib/api";
+import type { MapPoint } from "@/lib/api";
+import { PRECISION } from "@/lib/format";
 
-type CountMarker = L.Marker & { options: L.MarkerOptions & { people: number; label: string } };
+type CountMarker = L.Marker & { options: L.MarkerOptions & { hh: number; people: number; label: string } };
 
-function size(n: number) {
-  return Math.round(Math.min(64, 24 + Math.sqrt(n) * 3));
+function esc(s: string) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-function bubble(n: number) {
-  const s = size(n);
+function bubble(hh: number, people: number) {
+  const s = Math.round(Math.min(70, 34 + Math.sqrt(people) * 2.6));
   return L.divIcon({
-    html: `<div style="width:${s}px;height:${s}px;line-height:${s}px;border-radius:9999px;background:rgba(194,65,12,.85);color:#fff;font-weight:700;font-size:13px;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)">${n}</div>`,
+    html: `<div style="width:${s}px;height:${s}px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#a23a41,#5e171c);color:#fff;border:2px solid #e2c88f;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-family:inherit">
+      <b style="font-size:13px">${hh}</b><span style="font-size:10px;color:#f6ecd6">${people}</span></div>`,
     className: "",
     iconSize: [s, s],
   });
 }
 
-export default function PeopleMap({ places }: { places: PlaceCount[] }) {
+const line = (hh: number, people: number) => `<b>${hh}</b> household${hh === 1 ? "" : "s"} · <b>${people}</b> people`;
+
+export default function PeopleMap({ points }: { points: MapPoint[] }) {
   const el = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -30,40 +34,49 @@ export default function PeopleMap({ places }: { places: PlaceCount[] }) {
     // Start on Gujarat; zooming out shows India, then the world.
     const map = L.map(el.current, { center: [22.5, 71.8], zoom: 7, minZoom: 2, worldCopyJump: true });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
+      maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
 
     const clusters = L.markerClusterGroup({
       showCoverageOnHover: false,
-      maxClusterRadius: 70,
+      maxClusterRadius: 60,
+      spiderfyOnMaxZoom: true,
       iconCreateFunction: (cluster) => {
-        const total = (cluster.getAllChildMarkers() as CountMarker[]).reduce((s, m) => s + m.options.people, 0);
-        return bubble(total);
+        const ms = cluster.getAllChildMarkers() as CountMarker[];
+        return bubble(
+          ms.reduce((s, m) => s + m.options.hh, 0),
+          ms.reduce((s, m) => s + m.options.people, 0),
+        );
       },
     });
 
-    for (const p of places) {
-      const label = `${p.name_gu} · ${p.name_en}`;
-      const m = L.marker([p.lat!, p.lng!], { icon: bubble(p.people), people: p.people, label } as L.MarkerOptions) as CountMarker;
+    for (const p of points) {
+      const label = p.labels.join(", ") || "—";
+      const m = L.marker([p.lat, p.lng], { icon: bubble(p.households, p.people), hh: p.households, people: p.people, label } as L.MarkerOptions) as CountMarker;
       m.bindTooltip(
-        `<b>${label}</b><br>${p.people} people · ${p.households} households${p.approximate ? "<br><i>pin approximate</i>" : ""}`,
+        `<b>${esc(label)}</b><br>${line(p.households, p.people)}${p.precision ? `<br><i>${esc(PRECISION[p.precision] ?? p.precision)}</i>` : ""}`,
         { direction: "top" },
       );
-      m.on("click", () => (window.location.href = `/search/?place=${encodeURIComponent(p.id)}`));
       clusters.addLayer(m);
     }
 
     // Hovering a group shows the total for that area and the places inside it.
     clusters.on("clustermouseover", (e: L.LeafletEvent & { layer: L.MarkerCluster }) => {
       const children = e.layer.getAllChildMarkers() as CountMarker[];
-      const total = children.reduce((s, m) => s + m.options.people, 0);
-      const lines = children
-        .sort((a, b) => b.options.people - a.options.people)
+      const hh = children.reduce((s, m) => s + m.options.hh, 0);
+      const people = children.reduce((s, m) => s + m.options.people, 0);
+      const byLabel = new Map<string, [number, number]>();
+      for (const m of children) {
+        const [a, b] = byLabel.get(m.options.label) ?? [0, 0];
+        byLabel.set(m.options.label, [a + m.options.hh, b + m.options.people]);
+      }
+      const lines = [...byLabel.entries()]
+        .sort((a, b) => b[1][1] - a[1][1])
         .slice(0, 8)
-        .map((m) => `${m.options.label}: ${m.options.people}`)
+        .map(([l, [a, b]]) => `${esc(l)}: ${a} · ${b}`)
         .join("<br>");
-      e.layer.bindTooltip(`<b>${total} people in this area</b><br>${lines}`, { direction: "top" }).openTooltip();
+      e.layer.bindTooltip(`${line(hh, people)} in this area<br><span style="font-size:11px">${lines}</span>`, { direction: "top" }).openTooltip();
     });
     clusters.on("clustermouseout", (e: L.LeafletEvent & { layer: L.MarkerCluster }) => e.layer.closeTooltip());
 
@@ -71,7 +84,7 @@ export default function PeopleMap({ places }: { places: PlaceCount[] }) {
     return () => {
       map.remove();
     };
-  }, [places]);
+  }, [points]);
 
-  return <div ref={el} className="h-[60vh] w-full overflow-hidden rounded-xl shadow" />;
+  return <div ref={el} className="h-[65vh] w-full overflow-hidden rounded-2xl border-2 border-gold-300 shadow" />;
 }

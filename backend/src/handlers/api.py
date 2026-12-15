@@ -1,7 +1,7 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import admin, auth, common, directory, passwords
+from . import admin, auth, common, directory, invites, passwords, profiles
 
 PUBLIC = {
     ("POST", "/api/auth/code"): auth.route_request_code,
@@ -10,24 +10,36 @@ PUBLIC = {
     ("GET", "/api/me"): auth.route_me,
     ("POST", "/api/auth/logout"): auth.route_logout,
     ("POST", "/api/join"): auth.route_join,
+    ("POST", "/api/auth/signup"): passwords.route_signup,
+    ("POST", "/api/auth/change-password"): passwords.route_change_password,
+    ("GET", "/api/invite"): invites.route_check,
+    ("POST", "/api/invite/accept"): invites.route_accept,
 }
 MEMBERS = {
     ("GET", "/api/overview"): directory.route_overview,
     ("GET", "/api/search"): directory.route_search,
     ("GET", "/api/person"): directory.route_person,
     ("GET", "/api/places"): directory.route_places,
+    ("POST", "/api/person/save"): profiles.route_save,
+    ("POST", "/api/person/remove"): profiles.route_remove,
+    ("POST", "/api/me/claim"): profiles.route_claim,
+    ("GET", "/api/me/family"): profiles.route_my_family,
 }
 ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
     ("POST", "/api/admin/role"): admin.route_set_role,
     ("GET", "/api/admin/audit"): admin.route_audit,
-    ("POST", "/api/admin/password"): passwords.route_change_password,
+    ("POST", "/api/admin/link"): admin.route_link,
+    ("GET", "/api/admin/lookup"): admin.route_lookup,
+    ("POST", "/api/admin/invite"): invites.route_create,
 }
 
 
 def handler(event, _context=None):
     http = (event.get("requestContext") or {}).get("http") or {}
     key = (http.get("method", "GET"), event.get("rawPath") or http.get("path", ""))
+    if key[0] == "OPTIONS":  # the ANY route sends CORS preflights here; API Gateway adds the CORS headers
+        return {"statusCode": 204}
     try:
         if key in PUBLIC:
             return PUBLIC[key](event)

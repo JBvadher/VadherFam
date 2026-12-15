@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, handleAuthError } from "@/lib/api";
+import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
+import { Card, Heading, inputCls, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
 
 const QUICK = [
   ["CA", "સી.એ."],
@@ -11,58 +12,107 @@ const QUICK = [
   ["Engineer", "એન્જિનિયર"],
   ["Teacher", "શિક્ષક"],
   ["Lawyer", "વકીલ"],
+  ["Business", "વ્યવસાય"],
   ["Borewell", "બોરવેલ"],
   ["Farming", "ખેતી"],
-  ["Business", "વ્યવસાય"],
 ];
 
-type Overview = { people: number; households: number; places: unknown[] };
+type Overview = { households: number; people: number; places: Place[]; me: Person | null };
 
 export default function Home() {
-  const { ok } = useRequireMember();
+  const { ok, member } = useRequireMember();
   const [o, setO] = useState<Overview | null>(null);
+  const [q, setQ] = useState("");
   useEffect(() => {
     if (ok) api<Overview>("/api/overview").then(setO).catch(handleAuthError);
   }, [ok]);
-  if (!ok) return null;
+  if (!ok || !o) return <Spinner />;
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-xl bg-white p-6 shadow">
-        <h1 className="text-2xl font-bold">કોને શોધવા છે? · Who are you looking for?</h1>
-        <form action="/search/" className="mt-4 flex gap-2">
-          <input name="q" autoFocus placeholder="નામ, ગામ, વ્યવસાય… e.g. Mohanbhai, Anand, doctor" className="w-full rounded border px-3 py-3 text-lg" />
-          <button className="rounded bg-orange-700 px-5 font-semibold text-white">શોધો</button>
+    <div className="space-y-6">
+      <div className="text-center">
+        <p className="font-serif text-sm tracking-widest text-gold-700">॥ જય માતાજી ॥</p>
+        <h1 className="mt-1 font-serif text-3xl font-bold text-maroon-800 sm:text-4xl">વાઢેર પરિવાર નિર્દેશિકા</h1>
+        <p className="font-serif text-gold-700">Vadher Parivar Directory</p>
+      </div>
+
+      <Card>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (q.trim()) go(`/search/?q=${encodeURIComponent(q.trim())}`);
+          }}
+          className="flex gap-2"
+        >
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય… e.g. Mohanbhai, Anand, doctor" className={`${inputCls} py-3 text-lg`} />
+          <button className="rounded-lg bg-maroon-700 px-6 font-semibold text-white hover:bg-maroon-800">શોધો</button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           {QUICK.map(([en, gu]) => (
-            <Link key={en} href={`/search/?q=${encodeURIComponent(en)}`} className="rounded-full bg-orange-50 px-3 py-1 text-orange-800 ring-1 ring-orange-200">
+            <Link key={en} href={`/search/?q=${encodeURIComponent(en)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
               {gu} · {en}
             </Link>
           ))}
         </div>
-      </section>
+      </Card>
 
-      <section className="grid grid-cols-3 gap-3 text-center">
-        <Stat n={o?.people} gu="સભ્યો" en="People" />
-        <Stat n={o?.households} gu="પરિવારો" en="Households" />
-        <Stat n={o?.places.length} gu="ગામ / શહેર" en="Places" />
-      </section>
+      <div className="grid grid-cols-3 gap-3 text-center">
+        <Stat n={o.households} gu="પરિવારો" en="Households" />
+        <Stat n={o.people} gu="સભ્યો" en="People" />
+        <Stat n={o.places.length} gu="ગામ / શહેર" en="Places" />
+      </div>
 
-      <Link href="/map/" className="block rounded-xl bg-white p-6 shadow hover:ring-2 hover:ring-orange-300">
-        <h2 className="text-lg font-semibold">🗺️ પરિવાર ક્યાં રહે છે · Where the family lives</h2>
-        <p className="text-sm text-stone-600">See everyone on the map of Gujarat, India and the world.</p>
-      </Link>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <Heading>મારી પ્રોફાઇલ · My profile</Heading>
+          {o.me ? (
+            <div className="flex items-center gap-3">
+              <Monogram name={o.me.full_name} />
+              <div className="min-w-0 flex-1">
+                <div className="font-serif font-semibold text-maroon-800">{o.me.full_name}</div>
+                <div className="text-sm text-muted">Keep your education, work and contact details up to date.</div>
+              </div>
+              <LinkButton href={`/edit/?id=${o.me.id}`} kind="outline">Edit</LinkButton>
+            </div>
+          ) : (
+            <div className="space-y-3 text-sm">
+              <p className="text-muted">
+                {member?.household_id ? "Pick yourself from your family, or add yourself." : "Your login is not linked to a person yet. Add your details, or ask an admin to link you to your entry in the list."}
+              </p>
+              <LinkButton href="/me/">Set up my profile</LinkButton>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <Heading right={<Link href="/map/" className="text-sm text-maroon-700 underline">Map →</Link>}>ક્યાં રહે છે · Where we live</Heading>
+          <ul className="divide-y divide-gold-100 text-sm">
+            {o.places.slice(0, 8).map((p) => (
+              <li key={p.id}>
+                <Link href={`/search/?place=${p.id}`} className="flex items-center justify-between py-2 hover:text-maroon-700">
+                  <span>
+                    {p.name_gu} <span className="text-muted">· {p.name_en}</span>
+                  </span>
+                  <span className="text-muted">
+                    <b className="text-ink">{p.households}</b> households · <b className="text-ink">{p.people}</b> people
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+      <Ornament />
     </div>
   );
 }
 
 function Stat({ n, gu, en }: { n?: number; gu: string; en: string }) {
   return (
-    <div className="rounded-xl bg-white p-4 shadow">
-      <div className="text-3xl font-bold text-orange-700">{n ?? "…"}</div>
-      <div className="text-sm">{gu}</div>
-      <div className="text-xs text-stone-500">{en}</div>
+    <div className="rounded-2xl border border-gold-300/60 bg-paper p-4 shadow-sm">
+      <div className="font-serif text-3xl font-bold text-maroon-700">{n ?? "…"}</div>
+      <div className="text-sm font-semibold">{gu}</div>
+      <div className="text-xs uppercase tracking-wider text-muted">{en}</div>
     </div>
   );
 }

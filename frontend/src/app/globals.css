@@ -1,9 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --brand: #c2410c;
+/* Classic family-register look: ivory paper, deep maroon, antique gold. */
+@theme {
+  --color-ivory: #fbf7ef;
+  --color-paper: #fffdf8;
+  --color-maroon-50: #fbf1f1;
+  --color-maroon-100: #f3dcdc;
+  --color-maroon-600: #8f2a30;
+  --color-maroon-700: #7a1f25;
+  --color-maroon-800: #5e171c;
+  --color-maroon-900: #451115;
+  --color-gold-100: #f6ecd6;
+  --color-gold-300: #e2c88f;
+  --color-gold-500: #b8913f;
+  --color-gold-700: #8a6a26;
+  --color-ink: #2a211b;
+  --color-muted: #6f6257;
+  --font-serif: var(--font-serif-gu), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans-gu), system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-ivory);
+  background-image: radial-gradient(rgba(184, 145, 63, 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 .leaflet-container {
   font: inherit;
+}
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-gold-500);
+}
+.ornament::before,
+.ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--color-gold-300), transparent);
 }

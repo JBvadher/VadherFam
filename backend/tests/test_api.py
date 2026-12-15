@@ -52,6 +52,8 @@ def api(monkeypatch):
         from handlers import api as api_mod, auth, common, directory
         common.dynamodb.cache_clear()
         directory._cache.update(at=0, data=None)
+        from handlers import passwords
+        monkeypatch.setattr(passwords, "ITERATIONS", 1000)
         sent = {}
         monkeypatch.setattr(auth, "send_sms", lambda phone, text: sent.__setitem__(phone, text.split()[0]))
         yield api_mod, sent
@@ -77,7 +79,8 @@ def test_listed_number_is_approved_and_linked(api):
     token, member = login(api_mod, sent, LISTED)
     assert member["role"] == "member" and member["household_id"] == "T-01"
     st, out = call(api_mod, "GET", "/api/search", token=token, qs={"q": "doctor"})
-    assert st == 200 and {p["id"] for p in out["people"]} == {"T-01-01", "T-01-02"}
+    # the family's printed work belongs to the head only, not to his wife
+    assert st == 200 and {p["id"] for p in out["people"]} == {"T-01-01"}
     assert out["people"][0]["household"]["phones"] == ["98000 00001"]
 
 
@@ -118,6 +121,7 @@ def test_search_english_gujarati_and_short_words(api):
     assert ids("kamalbhai") == {"T-01-01", "T-01-02"}      # English spelling of a Gujarati name
     assert ids("કમલભાઈ") == {"T-01-01", "T-01-02"}
     assert ids("b.com") == {"T-01-01"}
+    assert ids("doctor") == {"T-01-01"}
     assert ids("ca") == set()                                 # "ca" must not match "Chavda"
     assert ids("farming") == {"T-02-01"}
     st, out = call(api_mod, "GET", "/api/search", token=token, qs={"place": "anand"})
@@ -130,8 +134,9 @@ def test_person_and_places(api):
     st, out = call(api_mod, "GET", "/api/person", token=token, qs={"id": "T-01-02"})
     assert st == 200 and len(out["family"]) == 2 and out["household"]["native"]["id"] == "bhupgadh"
     st, out = call(api_mod, "GET", "/api/places", token=token)
-    counts = {p["id"]: p["people"] for p in out["places"]}
-    assert counts == {"anand": 2, "bhupgadh": 1}
+    counts = {p["id"]: (p["households"], p["people"]) for p in out["places"]}
+    assert counts == {"anand": (1, 2), "bhupgadh": (1, 1)}
+    assert sorted((pt["households"], pt["people"]) for pt in out["points"]) == [(1, 1), (1, 2)]
 
 
 def test_wrong_code_and_rate_limits(api):
@@ -152,35 +157,185 @@ def test_logout_ends_session(api):
     assert call(api_mod, "GET", "/api/me", token=token)[0] == 401
 
 
-def test_admin_password_login(api, monkeypatch):
-    api_mod, sent = api
-    from handlers import passwords
-    monkeypatch.setattr(passwords, "ITERATIONS", 1000)
-    pw = "test-password-123"
-    # nobody has a password yet
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": pw})[0] == 400
-    passwords.save_password(ADMIN, pw)
-    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": "+" + ADMIN, "password": pw})
-    assert st == 200 and out["member"]["role"] == "admin"
-    assert call(api_mod, "GET", "/api/admin/members", token=out["token"])[0] == 200
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "wrong-password"})[0] == 400
-    # change it from the admin page; old one stops working
-    assert call(api_mod, "POST", "/api/admin/password", {"password": "short"}, token=out["token"])[0] == 400
-    assert call(api_mod, "POST", "/api/admin/password", {"password": "another-pass-456"}, token=out["token"])[0] == 200
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": pw})[0] == 400
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "another-pass-456"})[0] == 200
+def test_cors_preflight_succeeds():
+    from handlers import api
+    event = {"requestContext": {"http": {"method": "OPTIONS"}}, "rawPath": "/api/auth/password"}
+    assert api.handler(event)["statusCode"] == 204
 
 
-def test_password_login_is_admin_only_and_limited(api, monkeypatch):
-    api_mod, sent = api
+PW = "family-pass-77"
+
+
+def signup(api_mod, phone, ip="2.2.2.2", **extra):
+    body = {"phone": phone, "name": "Test Person", "note": "Son of test, from test village", "password": PW, **extra}
+    return call(api_mod, "POST", "/api/auth/signup", body, ip=ip)
+
+
+def admin_token(api_mod):
     from handlers import passwords
-    monkeypatch.setattr(passwords, "ITERATIONS", 1000)
-    passwords.save_password(LISTED, "member-password-1")   # a plain member cannot use password login
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": LISTED, "password": "member-password-1"})[0] == 400
-    member_token, _ = login(api_mod, sent, LISTED)
-    assert call(api_mod, "POST", "/api/admin/password", {"password": "member-password-2"}, token=member_token)[0] == 403
-    passwords.save_password(ADMIN, "admin-password-1")
-    for _ in range(10):
-        call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "nope-nope-nope"}, ip="7.7.7.7")
-    # locked for the day even with the right password
-    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "admin-password-1"}, ip="8.8.8.8")[0] == 429
+    passwords.save_password(ADMIN, "admin-pass-991")
+    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "admin-pass-991"})
+    assert st == 200 and out["member"]["role"] == "admin", out
+    return out["token"]
+
+
+def test_signup_waits_for_admin_even_for_listed_numbers(api):
+    api_mod, _ = api
+    st, out = signup(api_mod, LISTED)
+    assert st == 200 and out["member"]["role"] == "pending"
+    assert out["member"]["listed_household"] == "T-01"      # shown to the admin as a hint only
+    assert call(api_mod, "GET", "/api/search", token=out["token"], qs={"q": "x"})[0] == 403
+    assert signup(api_mod, LISTED)[0] == 409                 # cannot sign the same number up twice
+    assert signup(api_mod, ADMIN)[0] == 409                  # admin numbers cannot be claimed
+    st, out = signup(api_mod, "919800000005", password="12345678")
+    assert st == 400                                         # too easy
+    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": LISTED, "password": PW})
+    assert st == 200 and out["member"]["role"] == "pending"
+
+
+def test_admin_approves_makes_admin_and_blocks(api):
+    api_mod, _ = api
+    _, out = signup(api_mod, UNLISTED)
+    user_token = out["token"]
+    tok = admin_token(api_mod)
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "admin"}, token=tok)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/members", token=user_token)[0] == 200
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "blocked"}, token=tok)[0] == 200
+    assert call(api_mod, "GET", "/api/me", token=user_token)[0] == 401
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": PW})[0] == 403
+
+
+def test_wrong_passwords_lock_the_number(api):
+    api_mod, _ = api
+    signup(api_mod, UNLISTED)
+    for i in range(10):
+        st, out = call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": "nope-nope"}, ip="7.7.7.7")
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": PW}, ip="8.8.8.8")[0] == 429
+
+
+def test_change_password_logs_out_other_devices(api):
+    api_mod, _ = api
+    _, out = signup(api_mod, UNLISTED)
+    phone_a = out["token"]
+    _, out = call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": PW})
+    phone_b = out["token"]
+    assert call(api_mod, "POST", "/api/auth/change-password", {"current": "wrong-one", "password": "new-pass-4321"},
+                token=phone_a)[0] == 400
+    st, out = call(api_mod, "POST", "/api/auth/change-password", {"current": PW, "password": "new-pass-4321"}, token=phone_a)
+    assert st == 200
+    assert call(api_mod, "GET", "/api/me", token=out["token"])[0] == 200
+    assert call(api_mod, "GET", "/api/me", token=phone_b)[0] == 401
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": "new-pass-4321"})[0] == 200
+
+
+def test_invite_link_creates_approved_member_once(api):
+    api_mod, _ = api
+    tok = admin_token(api_mod)
+    st, out = call(api_mod, "POST", "/api/admin/invite", {"person_id": "T-02-01"}, token=tok)
+    assert st == 200
+    link = out["token"]
+    st, out = call(api_mod, "GET", "/api/invite", qs={"t": link})
+    assert st == 200 and out["name"] == "વાઢેર જયભાઈ દેવભાઈ"
+    st, out = call(api_mod, "POST", "/api/invite/accept", {"t": link, "phone": "9800000007", "password": PW})
+    assert st == 200 and out["member"]["role"] == "member" and out["member"]["person_id"] == "T-02-01"
+    assert call(api_mod, "POST", "/api/invite/accept", {"t": link, "phone": "9800000008", "password": PW})[0] == 404
+    # an open link cannot take over an existing account
+    _, out = call(api_mod, "POST", "/api/admin/invite", {}, token=tok)
+    assert call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "phone": "9800000007", "password": PW})[0] == 409
+
+
+def test_invite_for_a_number_resets_its_password(api):
+    api_mod, _ = api
+    _, out = signup(api_mod, UNLISTED)
+    old_session = out["token"]
+    tok = admin_token(api_mod)
+    _, out = call(api_mod, "POST", "/api/admin/invite", {"phone": UNLISTED}, token=tok)
+    st, out = call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "password": "reset-pass-555"})
+    assert st == 200 and out["member"]["role"] == "member"
+    assert call(api_mod, "GET", "/api/me", token=old_session)[0] == 401
+
+
+def test_member_edits_own_family_only(api):
+    api_mod, sent = api
+    token, me = login(api_mod, sent, LISTED)                 # OTP login links the printed household T-01
+    body = {"person_id": "T-01-02", "person": {"occupation": "Teacher", "education": "M.Ed", "blood_group": "B+"}}
+    st, out = call(api_mod, "POST", "/api/person/save", body, token=token)
+    assert st == 200 and out["person"]["occupation"] == "Teacher"
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-02-01", "person": {"occupation": "x"}},
+                token=token)[0] == 403
+    st, out = call(api_mod, "POST", "/api/person/save", {"household_id": "T-01", "person": {
+        "full_name": "ચાવડા નવો કમલભાઈ", "relation_en": "Son", "birth_date": "2001-02-03"}}, token=token)
+    assert st == 200 and out["person"]["id"].startswith("W-") and out["person"]["birth_year"] == 2001
+    ids = {p["id"] for p in call(api_mod, "GET", "/api/search", token=token, qs={"q": "teacher"})[1]["people"]}
+    assert ids == {"T-01-02"}
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-02", "person": {"email": "bad"}},
+                token=token)[0] == 400
+
+
+def test_edits_survive_a_new_import(api):
+    api_mod, sent = api
+    token, _ = login(api_mod, sent, LISTED)
+    call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"occupation": "Surgeon"}}, token=token)
+    import boto3
+    import import_directory
+    places = json.loads((Path(__file__).resolve().parents[1] / "reference" / "places.json").read_text())
+    terms = json.loads((Path(__file__).resolve().parents[1] / "reference" / "professions.json").read_text())
+    t = boto3.resource("dynamodb", region_name="ap-south-1").Table("TestDirectory")
+    for it in import_directory.build_items(TEST_LIST, places, terms):
+        t.put_item(Item=it)
+    from handlers import directory
+    directory.invalidate()
+    st, out = call(api_mod, "GET", "/api/person", token=token, qs={"id": "T-01-01"})
+    assert out["person"]["occupation"] == "Surgeon"
+
+
+def test_address_lookup_puts_family_on_the_map(api, monkeypatch):
+    api_mod, sent = api
+    from handlers import geo
+    monkeypatch.setenv("GEOCODE", "on")
+
+    class FakePlaces:
+        def geocode(self, **kw):
+            return {"ResultItems": [{"PlaceType": "PointOfInterest", "Title": "Test Landmark, Anand",
+                                     "Position": [72.95, 22.55], "MatchScores": {"Overall": 0.9}}]}
+    monkeypatch.setattr(geo, "_client", lambda: FakePlaces())
+    token, _ = login(api_mod, sent, LISTED)
+    st, _ = call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "household": {
+        "residence_text": "12, Test Society, Test Landmark સામે, આણંદ."}}, token=token)
+    assert st == 200
+    st, out = call(api_mod, "GET", "/api/places", token=token)
+    pt = next(p for p in out["points"] if p["people"] == 2)
+    assert (pt["lat"], pt["lng"], pt["precision"]) == (22.55, 72.95, "landmark")
+
+
+def test_geocode_candidates_find_landmarks():
+    from handlers.geo import candidates
+    c = candidates("૧૨, ગુલાબ સોસાયટી, મોટા મંદિર પાસે, આણંદ.")
+    assert c[0].startswith("12, ")
+    assert "મોટા મંદિર, આણંદ" in c
+
+
+def test_claim_only_within_own_family(api):
+    api_mod, sent = api
+    token, _ = login(api_mod, sent, LISTED)
+    st, out = call(api_mod, "GET", "/api/me/family", token=token)
+    assert {p["id"] for p in out["family"]} == {"T-01-01", "T-01-02"}
+    assert call(api_mod, "POST", "/api/me/claim", {"person_id": "T-02-01"}, token=token)[0] == 403
+    assert call(api_mod, "POST", "/api/me/claim", {"person_id": "T-01-01"}, token=token)[0] == 200
+    assert call(api_mod, "GET", "/api/overview", token=token)[1]["me"]["id"] == "T-01-01"
+
+
+def test_new_member_without_family_starts_one(api):
+    api_mod, _ = api
+    _, out = signup(api_mod, UNLISTED)
+    user = out["token"]
+    tok = admin_token(api_mod)
+    call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "member"}, token=tok)
+    st, out = call(api_mod, "POST", "/api/person/save", {"new_household": True, "this_is_me": True,
+                                                         "person": {"full_name": "નવો સભ્ય"}}, token=user)
+    assert st == 200 and out["person"]["can_edit"]
+    me = call(api_mod, "GET", "/api/me", token=user)[1]["member"]
+    assert me["person_id"] == out["person"]["id"] and me["household_id"].startswith("W-")
+    # a second new family is for admins only
+    assert call(api_mod, "POST", "/api/person/save", {"new_household": True, "person": {"full_name": "x"}},
+                token=user)[0] == 403
