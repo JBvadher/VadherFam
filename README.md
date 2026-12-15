@@ -31,6 +31,7 @@ The data and the API run on AWS in Mumbai (`ap-south-1`); the website pages are 
 | Each person's own number, in-laws and privacy choices (hide contact, birth, address, work, education, in-laws, about from people outside the family); search by mobile number | `handlers/directory.py`, `handlers/profiles.py` |
 | Sign-ups are matched to the directory by mobile number first, then name; an admin confirms | `directory.match_signup` |
 | Suggestion box, message the admins, report a profile, 👍 on a profile; admin inbox; searchable activity log | `handlers/community.py`, `/admin` |
+| Help requests: a member asks, two admins approve (never the asker or their family), members pay the family's UPI directly and record it (name can be hidden, amount never), the family confirms, spending is recorded; open record for all members. The site never holds money | `/help`, `handlers/helpreq.py` |
 | Roles: super admin (deploy setting) > admin > user; see [docs/ROLES.md](docs/ROLES.md) and the in-app FAQ & rules page | `/faq`, `handlers/admin.py` |
 | Admin: approve and link to the person in the list, block, send links, activity log; the super admin also makes admins | `/admin` |
 | Search by name (Gujarati or English), village, surname, education or profession ("CA", "doctor", "બોરવેલ"); profession search looks only at a person's own work | `/search` |

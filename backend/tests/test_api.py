@@ -522,3 +522,44 @@ def test_clan_tree_for_super_admin_only(api):
     families = [f for g in out["tree"] for v in g["villages"] for f in v["families"]]
     head = next(f for f in families if f["id"] == "T-01-01")
     assert [s["id"] for s in head["spouses"]] == ["T-01-02"]   # the wife sits beside her husband
+
+
+def test_help_request_two_admins_direct_gifts_open_record(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    ADM2, ADM3 = "919800000051", "919800000052"
+    for p in (ADM2, ADM3):
+        signup(api_mod, p, ip=f"6.6.6.{p[-1]}")
+        assert _role(api_mod, sup, p, "admin") == 200
+    a2 = call(api_mod, "POST", "/api/auth/password", {"phone": ADM2, "password": PW})[1]["token"]
+    a3 = call(api_mod, "POST", "/api/auth/password", {"phone": ADM3, "password": PW})[1]["token"]
+    usr = _approved(api_mod, sup, "919800000053", "T-01-02")
+    other = _approved(api_mod, sup, "919800000054", "T-02-01")
+    body = {"title": "Operation for test person", "story": "Hospital estimate attached", "cause": "medical",
+            "beneficiary_name": "Test person", "beneficiary_person_id": "T-01-01", "amount_needed": "50,000",
+            "upi_id": "testfamily@okaxis"}
+    assert call(api_mod, "POST", "/api/help/raise", {**body, "upi_id": "not-upi"}, token=usr)[0] == 400
+    st, out = call(api_mod, "POST", "/api/help/raise", body, token=usr)
+    assert st == 200
+    hid = out["id"]
+    # waiting: other members don't see it, and nobody can give yet
+    assert all(r["id"] != hid for r in call(api_mod, "GET", "/api/help", token=other)[1]["requests"])
+    assert call(api_mod, "POST", "/api/help/give", {"id": hid, "amount": 100}, token=other)[0] == 400
+    # the member who raised it can't approve; approvals need a note; two different admins approve
+    assert call(api_mod, "POST", "/api/admin/help/review", {"id": hid, "decision": "approve"}, token=a2)[0] == 400
+    assert call(api_mod, "POST", "/api/admin/help/review", {"id": hid, "decision": "approve", "note": "Called the family"}, token=a2)[1]["status"] == "pending"
+    assert call(api_mod, "POST", "/api/admin/help/review", {"id": hid, "decision": "approve", "note": "again"}, token=a2)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/help/review", {"id": hid, "decision": "approve", "note": "Saw the estimate"}, token=a3)[1]["status"] == "approved"
+    # gifts go on the record; a private donor's name is hidden from others, the amount is not
+    assert call(api_mod, "POST", "/api/help/give", {"id": hid, "amount": "5000", "ref": "UPI123", "private": True}, token=other)[0] == 200
+    r = call(api_mod, "GET", "/api/help/one", qs={"id": hid}, token=usr)[1]["request"]
+    assert r["given"] == 5000 and r["confirmed"] == 0 and r["gifts_list"][0]["name"] == "A member"
+    assert r["upi_id"] == "testfamily@okaxis"
+    g = r["gifts_list"][0]["id"]
+    assert call(api_mod, "POST", "/api/help/confirm", {"id": hid, "gift_id": g}, token=other)[0] == 403
+    assert call(api_mod, "POST", "/api/help/confirm", {"id": hid, "gift_id": g}, token=usr)[0] == 200
+    assert call(api_mod, "POST", "/api/help/spend", {"id": hid, "amount": 4000, "what": "Hospital bill"}, token=usr)[0] == 200
+    r = call(api_mod, "GET", "/api/help/one", qs={"id": hid}, token=other)[1]["request"]
+    assert r["confirmed"] == 5000 and r["spent"] == 4000 and r["gifts_list"][0]["mine"]
+    assert call(api_mod, "POST", "/api/admin/help/close", {"id": hid}, token=a2)[0] == 200
+    assert any(x["id"] == hid and x["status"] == "closed" for x in call(api_mod, "GET", "/api/help", token=other)[1]["requests"])

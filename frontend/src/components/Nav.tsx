@@ -21,6 +21,7 @@ export default function Nav() {
     ["/", "મુખ્ય", "Home"],
     ["/search/", "શોધો", "Search"],
     ["/map/", "નકશો", "Map"],
+    ["/help/", "મદદ", "Help"],
     ["/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
   if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);

@@ -103,3 +103,14 @@ export const HIDE_OPTIONS: [import("./api").HideGroup, string][] = [
   ["inlaws", "સાસરું / મોસાળ · In-laws"],
   ["about", "વિશે · About"],
 ];
+
+/** ₹4,82,500 (Indian grouping). */
+export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+
+export const CAUSES: Record<string, string> = {
+  medical: "સારવાર · Medical",
+  death: "અવસાન · A death in the family",
+  education: "અભ્યાસ · Studies",
+  disaster: "આફત · Disaster or accident",
+  other: "બીજું · Other",
+};

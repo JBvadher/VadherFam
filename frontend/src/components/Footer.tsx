@@ -19,6 +19,9 @@ export default function Footer() {
           <Link href="/faq/" className={link}>
             {bi("પ્રશ્નો અને નિયમો · FAQ & rules")}
           </Link>
+          <Link href="/help/record/" className={link}>
+            {bi("મદદનો હિસાબ · Record of help")}
+          </Link>
           <SendToAdmin kind="suggestion" label={bi("સૂચન પેટી · Suggestion box")} className={link} />
           <SendToAdmin kind="message" label={bi("એડમિનને સંદેશ · Message the admins")} className={link} />
         </div>

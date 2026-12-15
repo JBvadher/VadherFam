@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type Member, type Role } from "@/lib/api";
+import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
+import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
 import PersonPicker from "@/components/PersonPicker";
@@ -19,11 +20,13 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("requests");
   const [members, setMembers] = useState<Member[] | null>(null);
   const [inbox, setInbox] = useState<Feedback[]>([]);
+  const [help, setHelp] = useState<HelpSummary[]>([]);
   const [msg, setMsg] = useState("");
 
   const load = useCallback(() => {
     api<{ members: Member[] }>("/api/admin/members").then((r) => setMembers(r.members)).catch(handleAuthError);
     api<{ items: Feedback[] }>("/api/admin/feedback").then((r) => setInbox(r.items)).catch(handleAuthError);
+    api<{ requests: HelpSummary[] }>("/api/help").then((r) => setHelp(r.requests.filter((x) => x.status === "pending"))).catch(handleAuthError);
   }, []);
   useEffect(() => {
     if (ok) load();
@@ -50,7 +53,7 @@ export default function AdminPage() {
   const pending = members.filter((m) => m.role === "pending");
   const open = inbox.filter((f) => f.status === "open");
   const tabs: [Tab, string][] = [
-    ["requests", `Requests (${pending.length})`],
+    ["requests", `Requests (${pending.length + help.length})`],
     ["members", `Members (${members.length})`],
     ["invite", "Send a form"],
     ["inbox", `Messages (${open.length})`],
@@ -82,6 +85,16 @@ export default function AdminPage() {
 
       {tab === "requests" && (
         <div className="space-y-3">
+          {help.length > 0 && (
+            <Card>
+              <Heading>Help requests waiting for admins ({help.length})</Heading>
+              <ul className="space-y-3">
+                {help.map((r) => (
+                  <HelpCard key={r.id} r={r} />
+                ))}
+              </ul>
+            </Card>
+          )}
           {pending.length === 0 && <Card><p className="text-sm text-muted">No one is waiting for approval.</p></Card>}
           {pending.map((m) => (
             <Request key={m.phone} m={m} onApprove={(pid) => (pid ? link(m.phone, pid) : Promise.resolve()).then(() => setRole(m.phone, "member"))} onBlock={() => setRole(m.phone, "blocked")} />
