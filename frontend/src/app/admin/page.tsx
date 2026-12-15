@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, handleAuthError, type Member, type Role } from "@/lib/api";
+import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type Member, type Role } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
 import PersonPicker from "@/components/PersonPicker";
@@ -14,7 +14,7 @@ type Event = { at: string; phone: string; action: string; target?: string };
 type Tab = "requests" | "members" | "invite" | "activity";
 
 export default function AdminPage() {
-  const { ok } = useRequireMember(["admin"]);
+  const { ok, member: me } = useRequireMember(ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>("requests");
   const [members, setMembers] = useState<Member[] | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
@@ -28,10 +28,15 @@ export default function AdminPage() {
     if (ok) load();
   }, [ok, load]);
 
-  if (!ok || !members) return <Spinner />;
+  if (!ok || !me || !members) return <Spinner />;
 
   async function setRole(phone: string, role: Role) {
     setMsg("");
+    const warn: Partial<Record<Role, string>> = {
+      admin: "Make this person an ADMIN? They will be able to approve, block and edit every family.",
+      blocked: "Block this person? They will be logged out and can't log in.",
+    };
+    if (warn[role] && !window.confirm(warn[role])) return;
     await api("/api/admin/role", { body: { phone, role } }).catch((e) => setMsg(e.message));
     load();
   }
@@ -52,7 +57,7 @@ export default function AdminPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <Title gu="એડમિન" en="Admin" />
+        <Title gu="એડમિન" en="Admin" sub={`You are logged in as ${ROLE_LABEL[me.role]}. See the Rules page for what each role may do.`} />
         <LinkButton href="/edit/?new=1" kind="gold">+ Add a new family</LinkButton>
       </div>
       <div className="flex flex-wrap gap-1 rounded-lg bg-gold-100 p-1 text-sm font-semibold">
@@ -77,7 +82,7 @@ export default function AdminPage() {
         <Card>
           <ul className="divide-y divide-gold-100">
             {members.map((m) => (
-              <MemberRow key={m.phone} m={m} setRole={setRole} link={link} />
+              <MemberRow key={m.phone} m={m} me={me} setRole={setRole} link={link} />
             ))}
           </ul>
         </Card>
@@ -148,8 +153,18 @@ function Request({ m, onApprove, onBlock }: { m: Member; onApprove: (personId?: 
   );
 }
 
-function MemberRow({ m, setRole, link }: { m: Member; setRole: (p: string, r: Role) => void; link: (p: string, id: string) => void }) {
+/** Which roles `me` may give `m` (the server checks the same rules). Empty: `me` can't change this person. */
+function rolesFor(me: Member, m: Member): Role[] {
+  if (m.phone === me.phone || m.role === "superadmin") return [];
+  if (me.role === "superadmin") return ["pending", "member", "admin", "blocked"];
+  if (m.role === "admin") return [];
+  return ["pending", "member", "blocked"];
+}
+
+function MemberRow({ m, me, setRole, link }: { m: Member; me: Member; setRole: (p: string, r: Role) => void; link: (p: string, id: string) => void }) {
   const [linking, setLinking] = useState(false);
+  const options = rolesFor(me, m);
+  const canManage = options.length > 0;
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -167,16 +182,25 @@ function MemberRow({ m, setRole, link }: { m: Member; setRole: (p: string, r: Ro
             )}
           </div>
         </div>
-        <select value={m.role} onChange={(e) => setRole(m.phone, e.target.value as Role)} className={`${inputCls.replace("w-full", "")} w-auto py-1.5 text-sm`}>
-          <option value="pending">Waiting</option>
-          <option value="member">Member</option>
-          <option value="admin">Admin</option>
-          <option value="blocked">Blocked</option>
-        </select>
-        <Button kind="ghost" onClick={() => setLinking((s) => !s)}>
-          Link
-        </Button>
-        {m.role !== "admin" && <InviteButton phone={m.phone} label="Password reset link" reset />}
+        {canManage ? (
+          <select value={m.role} onChange={(e) => setRole(m.phone, e.target.value as Role)} className={`${inputCls.replace("w-full", "")} w-auto py-1.5 text-sm`}>
+            {options.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Badge>{ROLE_LABEL[m.role]}{m.phone === me.phone ? " (you)" : ""}</Badge>
+        )}
+        {(canManage || m.phone === me.phone) && (
+          <Button kind="ghost" onClick={() => setLinking((s) => !s)}>
+            Link
+          </Button>
+        )}
+        {canManage && m.role !== "superadmin" && (!isAdmin(m) || me.role === "superadmin") && (
+          <InviteButton phone={m.phone} label="Password reset link" reset />
+        )}
       </div>
       {linking && (
         <div className="mt-2">

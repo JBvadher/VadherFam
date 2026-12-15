@@ -34,6 +34,9 @@ sam deploy --parameter-overrides \
 # type "y" when it asks to deploy the changeset (takes 2-4 minutes)
 ```
 
+`AdminPhones` lists the **super admins** (comma-separated, with country code). Only these numbers can make
+admins, and nobody can demote or reset them from the website. Keep the list short. See [ROLES.md](ROLES.md).
+
 Read the outputs into variables for the next steps:
 
 ```bash

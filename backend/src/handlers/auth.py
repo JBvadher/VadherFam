@@ -100,12 +100,9 @@ def ensure_member(phone: str) -> dict:
     """First login creates the member. A number printed in a family list is approved straight away."""
     m = get_member(phone)
     if m:
-        if phone in admin_phones() and m.get("role") != "admin":
-            m["role"] = "admin"
-            common.app_table().put_item(Item=m)
-        return m
+        return settle_role(m)
     listed = common.directory_table().get_item(Key={"pk": f"PHONE#{phone}", "sk": "PHONE"}).get("Item")
-    role = "admin" if phone in admin_phones() else ("member" if listed else "pending")
+    role = "superadmin" if phone in admin_phones() else ("member" if listed else "pending")
     m = {
         "pk": f"member#{phone}", "sk": "member", "phone": phone, "role": role,
         "household_id": (listed or {}).get("household_id", ""),
@@ -113,6 +110,24 @@ def ensure_member(phone: str) -> dict:
     }
     common.app_table().put_item(Item=m)
     common.audit(phone, "member_created", phone, role=role)
+    return m
+
+
+def settle_role(m: dict) -> dict:
+    """The deployment's AdminPhones list decides who is a super admin; nobody becomes one any other way.
+
+    A number on the list is always super admin (so the owners can't be locked out or demoted from the
+    website); a number taken off the list drops to admin.
+    """
+    want = m.get("role")
+    if m.get("phone") in admin_phones():
+        want = "superadmin"
+    elif want == "superadmin":
+        want = "admin"
+    if want != m.get("role"):
+        common.audit(m.get("phone", "-"), "role_settled", m.get("phone", "-"), role=want, was=m.get("role"))
+        m["role"] = want
+        common.app_table().put_item(Item=m)
     return m
 
 
@@ -159,12 +174,15 @@ def current_member(event: dict) -> dict | None:
     if not s:
         return None
     m = get_member(s["phone"])
-    if not m or int(s.get("v", 0)) != int(m.get("session_version", 0)) or m.get("role") == "blocked":
+    if not m or int(s.get("v", 0)) != int(m.get("session_version", 0)):
+        return None
+    m = settle_role(m)
+    if m.get("role") == "blocked":
         return None
     return m
 
 
-def require_member(event: dict, roles=("member", "admin")):
+def require_member(event: dict, roles=common.APPROVED_ROLES):
     """Returns (member, None) or (None, error response)."""
     s = session_from_event(event)
     if not s:
@@ -172,8 +190,10 @@ def require_member(event: dict, roles=("member", "admin")):
     m = current_member(event)
     if not m:
         return None, common.response(401, {"error": "Please log in again."})
-    if not m or m.get("role") not in roles:
-        return None, common.response(403, {"error": "Your access is waiting for approval.", "role": (m or {}).get("role")})
+    if m.get("role") not in roles:
+        if m.get("role") in common.APPROVED_ROLES:
+            return None, common.response(403, {"error": "You don't have permission for this.", "role": m.get("role")})
+        return None, common.response(403, {"error": "Your access is waiting for approval.", "role": m.get("role")})
     return m, None
 
 

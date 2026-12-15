@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { api, go, token } from "@/lib/api";
+import { api, go, isAdmin, isApproved, token } from "@/lib/api";
 import { useMember } from "@/lib/useMember";
 
 export default function Nav() {
   const { member } = useMember();
   const path = usePathname();
-  const approved = member && (member.role === "member" || member.role === "admin");
+  const approved = isApproved(member);
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -21,8 +21,9 @@ export default function Nav() {
     ["/search/", "શોધો", "Search"],
     ["/map/", "નકશો", "Map"],
     ["/me/", "મારી પ્રોફાઇલ", "My profile"],
+    ["/rules/", "નિયમો", "Rules"],
   ];
-  if (member?.role === "admin") links.push(["/admin/", "એડમિન", "Admin"]);
+  if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
 
   return (
     <header className="sticky top-0 z-[1000] border-b-2 border-gold-500 bg-maroon-800 text-white shadow-md">

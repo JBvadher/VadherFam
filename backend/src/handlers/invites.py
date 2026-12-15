@@ -13,7 +13,8 @@ import time
 
 from . import auth, common, directory, passwords
 
-INVITE_DAYS = 7
+INVITE_DAYS = 7          # a form link for someone new
+RESET_HOURS = 24         # a link that replaces the password of an existing account
 
 
 def _h(token: str) -> str:
@@ -25,9 +26,18 @@ def route_create(event: dict, admin: dict) -> dict:
     phone = common.phone_digits(str(data.get("phone", ""))) if data.get("phone") else ""
     if data.get("phone") and not phone:
         return common.response(400, {"error": "That mobile number doesn't look right."})
-    if phone and (phone == admin["phone"] or phone in auth.admin_phones() or (auth.get_member(phone) or {}).get("role") == "admin"):
-        # a reset link for an admin account would hand admin rights to whoever opens it
-        return common.response(400, {"error": "Admins can't get a password link. To change your own password, use your My page."})
+    target = auth.get_member(phone) if phone else None
+    if phone and (phone == admin["phone"] or phone in auth.admin_phones() or (target or {}).get("role") == "superadmin"):
+        # a reset link for your own or the super admin's account would hand it to whoever opens the link
+        common.audit(admin["phone"], "refused_invite", phone)
+        return common.response(400, {"error": "You can't make a password link for this account. Change your own password on your My page."})
+    if common.is_admin(target) and not common.is_super(admin):
+        common.audit(admin["phone"], "refused_invite", phone)
+        return common.response(403, {"error": "Only the super admin can reset an admin's password."})
+    if data.get("role") == "admin" and not common.is_super(admin):
+        return common.response(403, {"error": "Only the super admin can make admins."})
+    if data.get("role") == "admin" and not phone:
+        return common.response(400, {"error": "An admin link must be for one mobile number."})
     role = "admin" if data.get("role") == "admin" else "member"
     person_id = str(data.get("person_id") or "")
     household_id = str(data.get("household_id") or "")
@@ -42,10 +52,12 @@ def route_create(event: dict, admin: dict) -> dict:
     token = secrets.token_urlsafe(24)
     item = {"pk": f"invite#{_h(token)}", "sk": "invite", "phone": phone, "role": role, "person_id": person_id,
             "household_id": household_id, "name": str(data.get("name") or "")[:120], "created_by": admin["phone"],
-            "created_at": common.now_utc().isoformat(), "ttl": int(time.time()) + INVITE_DAYS * 86400}
+            "created_at": common.now_utc().isoformat(),
+            "ttl": int(time.time()) + (RESET_HOURS * 3600 if target else INVITE_DAYS * 86400)}
     common.app_table().put_item(Item={k: v for k, v in item.items() if v != ""})
     common.audit(admin["phone"], "invite_created", phone or person_id or household_id or "-", role=role)
-    return common.response(200, {"token": token, "days": INVITE_DAYS})
+    return common.response(200, {"token": token, "days": INVITE_DAYS, "hours": RESET_HOURS if target else INVITE_DAYS * 24,
+                                 "reset": bool(target)})
 
 
 def _get(token: str) -> dict | None:
@@ -84,6 +96,8 @@ def route_accept(event: dict) -> dict:
     problem = passwords.password_problem(password, phone)
     if problem:
         return common.response(400, {"error": problem})
+    if inv.get("phone") and inv["phone"] in auth.admin_phones():
+        return common.response(409, {"error": "This link can't be used. Ask the super admin."})
     if not inv.get("phone") and (phone in auth.admin_phones() or auth.get_member(phone) or passwords.has_password(phone)):
         # an open link must never take over someone else's existing account
         return common.response(409, {"error": "This number already has an account. Ask an admin for a link made for this number."})
@@ -99,7 +113,7 @@ def route_accept(event: dict) -> dict:
     if not m:
         m = {"pk": f"member#{phone}", "sk": "member", "phone": phone, "created_at": common.now_utc().isoformat(),
              "claimed_name": str(data.get("name") or inv.get("name") or "")[:120], "signup": "invite"}
-    if m.get("role") != "admin":
+    if not common.is_admin(m):
         m["role"] = inv.get("role", "member")
     m["approved_by"] = inv.get("created_by")
     m["approved_at"] = common.now_utc().isoformat()

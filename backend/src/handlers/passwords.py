@@ -142,10 +142,9 @@ def route_password_login(event: dict) -> dict:
         if 0 < left <= 3:
             msg += f" {left} {'try' if left == 1 else 'tries'} left today."
         return common.response(400, {"error": msg})
+    m = auth.settle_role(m)
     if m.get("role") == "blocked":
         return common.response(403, {"error": "This account is blocked. Please contact an admin."})
-    if phone in auth.admin_phones() and m.get("role") != "admin":
-        m = auth.ensure_member(phone)
     clear_fails(phone)
     token = auth.create_session(phone, common.client_ip(event), int(m.get("session_version", 0)))
     common.audit(phone, "login", method="password")

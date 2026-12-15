@@ -106,7 +106,7 @@ def test_admin_approves_pending(api):
     member_token, _ = login(api_mod, sent, LISTED)
     assert call(api_mod, "GET", "/api/admin/members", token=member_token)[0] == 403
     admin_token, admin = login(api_mod, sent, ADMIN)
-    assert admin["role"] == "admin"
+    assert admin["role"] == "superadmin"
     st, out = call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "member"}, token=admin_token)
     assert st == 200 and out["member"]["role"] == "member"
     assert call(api_mod, "GET", "/api/search", token=pending_token, qs={"q": "vadher"})[0] == 200
@@ -175,7 +175,7 @@ def admin_token(api_mod):
     from handlers import passwords
     passwords.save_password(ADMIN, "admin-pass-991")
     st, out = call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "admin-pass-991"})
-    assert st == 200 and out["member"]["role"] == "admin", out
+    assert st == 200 and out["member"]["role"] == "superadmin", out
     return out["token"]
 
 
@@ -361,12 +361,71 @@ def test_open_link_cannot_claim_an_admin_number(api):
     assert call(api_mod, "POST", "/api/invite/accept", {"t": out["token"], "phone": ADMIN, "password": PW})[0] == 409
 
 
-def test_no_password_link_for_admin_accounts(api):
+def _role(api_mod, tok, phone, role):
+    return call(api_mod, "POST", "/api/admin/role", {"phone": phone, "role": role}, token=tok)[0]
+
+
+def _invite(api_mod, tok, **body):
+    return call(api_mod, "POST", "/api/admin/invite", body, token=tok)[0]
+
+
+def test_roles_super_admin_admin_user(api):
+    """The role rules, action by action: super admin > admin > user."""
     api_mod, _ = api
-    tok = admin_token(api_mod)
-    # the admin's own number (also an AdminPhones number)
-    assert call(api_mod, "POST", "/api/admin/invite", {"phone": ADMIN}, token=tok)[0] == 400
-    # an admin made on the website
+    sup = admin_token(api_mod)
+    ADMIN2, USER, OTHER = "919800000021", "919800000022", "919800000023"
+    for p in (ADMIN2, USER, OTHER):
+        signup(api_mod, p, ip=f"3.3.3.{p[-1]}")
+    # only the super admin makes admins
+    assert _role(api_mod, sup, ADMIN2, "admin") == 200
+    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN2, "password": PW})
+    assert st == 200 and out["member"]["role"] == "admin"
+    adm = out["token"]
+    # an admin approves, blocks and resets users
+    assert _role(api_mod, adm, USER, "member") == 200
+    assert _role(api_mod, adm, OTHER, "blocked") == 200
+    assert _invite(api_mod, adm, phone=USER) == 200
+    assert _invite(api_mod, adm, person_id="T-02-01") == 200
+    # ...but can't hand out admin, touch other admins or the super admin, or reset them
+    assert _role(api_mod, adm, USER, "admin") == 403
+    assert _invite(api_mod, adm, phone=OTHER, role="admin") == 403
+    assert _role(api_mod, adm, ADMIN, "blocked") == 403
+    assert _role(api_mod, adm, ADMIN2, "member") == 403
+    assert _invite(api_mod, adm, phone=ADMIN) in (400, 403)
+    assert _invite(api_mod, adm, phone=ADMIN2) == 400
+    # a user has no admin pages at all
+    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": USER, "password": PW})
+    usr = out["token"]
+    assert call(api_mod, "GET", "/api/admin/members", token=usr)[0] == 403
+    assert _role(api_mod, usr, OTHER, "member") == 403
+    # nobody can change the super admin from the website, not even the super admin
+    assert _role(api_mod, sup, ADMIN, "member") == 403
+    assert _invite(api_mod, sup, phone=ADMIN) == 400
+    # the super admin can reset an admin's password, and removing admin rights logs them out
+    assert _invite(api_mod, sup, phone=ADMIN2) == 200
+    assert _role(api_mod, sup, ADMIN2, "member") == 200
+    assert call(api_mod, "GET", "/api/me", token=adm)[0] == 401
+    # refused attempts are in the activity log
+    events = call(api_mod, "GET", "/api/admin/audit", token=sup)[1]["events"]
+    assert any(e["action"] == "refused_set_role" for e in events)
+
+
+def test_blocking_logs_out_at_once(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
     signup(api_mod, UNLISTED)
-    assert call(api_mod, "POST", "/api/admin/role", {"phone": UNLISTED, "role": "admin"}, token=tok)[0] == 200
-    assert call(api_mod, "POST", "/api/admin/invite", {"phone": UNLISTED}, token=tok)[0] == 400
+    assert _role(api_mod, sup, UNLISTED, "member") == 200
+    tok = call(api_mod, "POST", "/api/auth/password", {"phone": UNLISTED, "password": PW})[1]["token"]
+    assert _role(api_mod, sup, UNLISTED, "blocked") == 200
+    assert _role(api_mod, sup, UNLISTED, "member") == 200
+    assert call(api_mod, "GET", "/api/me", token=tok)[0] == 401
+
+
+def test_super_admin_comes_only_from_deploy_settings(api, monkeypatch):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    assert _role(api_mod, sup, ADMIN, "superadmin") == 400
+    # taken off the AdminPhones list: drops to admin on the next request
+    monkeypatch.setenv("ADMIN_PHONES", "919800000099")
+    st, out = call(api_mod, "GET", "/api/me", token=sup)
+    assert st == 200 and out["member"]["role"] == "admin"

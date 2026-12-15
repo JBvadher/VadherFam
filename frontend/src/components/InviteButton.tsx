@@ -45,7 +45,7 @@ export default function InviteButton({
     );
 
   const text = reset
-    ? `જય માતાજી 🙏 Use this link to set a new password for your Vadher Parivar directory account. Open it yourself and don't forward it (works once, for 7 days): ${link}`
+    ? `જય માતાજી 🙏 Use this link to set a new password for your Vadher Parivar directory account. Open it yourself and don't forward it (works once, for 24 hours): ${link}`
     : `જય માતાજી 🙏 Please fill in your details in the Vadher Parivar directory (link works once, for 7 days): ${link}`;
   return (
     <div className="w-full space-y-2 rounded-lg border border-gold-300 bg-gold-100/50 p-3 text-sm">

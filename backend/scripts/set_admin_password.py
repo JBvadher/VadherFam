@@ -1,4 +1,6 @@
-"""Set (or reset) the password an admin uses to log in with mobile number + password.
+"""Set (or reset) the super admin's password. This is the only way to reset a super admin: the website
+refuses password links for super admin numbers. It also logs that number out everywhere and clears its
+failed tries.
 
     cd backend
     python scripts/set_admin_password.py --table <AppTableName> --phone 98xxxxxxxx
@@ -30,7 +32,7 @@ def main() -> None:
     os.environ["AWS_DEFAULT_REGION"] = args.region
     if args.endpoint:
         os.environ["DYNAMODB_ENDPOINT"] = args.endpoint
-    from handlers import common, passwords
+    from handlers import auth, common, passwords
 
     phone = common.phone_digits(args.phone)
     if not phone:
@@ -42,7 +44,13 @@ def main() -> None:
     if getpass.getpass("Type it again: ") != pw:
         sys.exit("The two passwords do not match.")
     passwords.save_password(phone, pw)
-    print(f"Password saved for {common.masked(phone)}. It works only while this number is an admin.")
+    passwords.clear_fails(phone)
+    m = auth.get_member(phone)
+    if m:
+        passwords.bump_session_version(m)
+    common.audit(phone, "admin_password_reset", phone, by="set_admin_password.py")
+    print(f"Password saved for {common.masked(phone)}; other devices are logged out. "
+          "It works only while this number is an admin.")
 
 
 if __name__ == "__main__":

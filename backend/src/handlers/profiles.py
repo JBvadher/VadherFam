@@ -144,7 +144,7 @@ def route_save(event: dict, member: dict) -> dict:
     """Body: {person_id?, household_id?, new_household?, this_is_me?, person: {...}, household: {...}}"""
     body = common.body_of(event)
     data = directory.load(force=True)
-    is_admin = member.get("role") == "admin"
+    is_admin = common.is_admin(member)
     try:
         pfields = clean_person(body.get("person") or {})
         hfields = clean_household(body.get("household") or {}, is_admin)
@@ -220,7 +220,7 @@ def route_remove(event: dict, member: dict) -> dict:
     p = data["people"].get(pid)
     if not p:
         return common.response(404, {"error": "Not found."})
-    if not (member.get("role") == "admin" or (p.get("source") == "web" and directory.can_edit_person(member, p))):
+    if not (common.is_admin(member) or (p.get("source") == "web" and directory.can_edit_person(member, p))):
         return common.response(403, {"error": "Only an admin can remove this person."})
     _save_edit(f"PERSON#{pid}", {"removed": True}, member["phone"])
     common.audit(member["phone"], "remove_person", pid)
