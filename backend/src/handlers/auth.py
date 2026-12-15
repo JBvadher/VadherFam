@@ -224,7 +224,11 @@ def route_me(event: dict) -> dict:
     m = current_member(event)
     if not m:
         return common.response(401, {"error": "Please log in."})
-    return common.response(200, {"member": public_member(m)})
+    out = public_member(m)
+    if m.get("person_id"):
+        from . import directory
+        out["person_name"] = (directory.load()["people"].get(m["person_id"]) or {}).get("full_name")
+    return common.response(200, {"member": out})
 
 
 def route_logout(event: dict) -> dict:

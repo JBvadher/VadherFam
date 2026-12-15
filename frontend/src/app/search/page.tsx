@@ -41,7 +41,7 @@ function Search() {
     <div className="space-y-6">
       <Card>
         <form key={`${q}|${place}|${surname}`} className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]">
-          <input name="q" defaultValue={q} placeholder="નામ, વ્યવસાય, અભ્યાસ… name, CA, doctor, B.Com" className={inputCls} />
+          <input name="q" defaultValue={q} placeholder="નામ, વ્યવસાય, અભ્યાસ, મોબાઈલ… name, CA, doctor, B.Com, 98xxx" className={inputCls} />
           <select name="place" defaultValue={place} className={inputCls} aria-label="Place">
             <option value="">બધા ગામ · All places</option>
             {overview?.places.map((p) => (

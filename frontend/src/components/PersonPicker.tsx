@@ -6,13 +6,19 @@ import { Button, inputCls } from "./ui";
 
 type Hit = { id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; residence?: string };
 
-/** Admin: find a person in the directory by name. */
-export default function PersonPicker({ onPick, initial = "" }: { onPick: (h: Hit) => void; initial?: string }) {
+/** Find a person in the directory by name (admins: the admin lookup; members: the ordinary search). */
+export default function PersonPicker({ onPick, initial = "", members = false }: { onPick: (h: Hit) => void; initial?: string; members?: boolean }) {
   const [q, setQ] = useState(initial);
   const [hits, setHits] = useState<Hit[] | null>(null);
 
   async function find() {
     if (!q.trim()) return;
+    if (members) {
+      type P = { id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; household?: { residence?: { name_en: string } | null } };
+      const r = await api<{ people: P[] }>("/api/search", { query: { q } });
+      setHits(r.people.slice(0, 20).map((p) => ({ ...p, residence: p.household?.residence?.name_en })));
+      return;
+    }
     const r = await api<{ people: Hit[] }>("/api/admin/lookup", { query: { q } });
     setHits(r.people);
   }

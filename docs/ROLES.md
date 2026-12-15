@@ -25,7 +25,7 @@ Other rules:
   Both work once, and only a hash of the link is stored.
 - Refused admin actions are written to the activity log (`refused_set_role`, `refused_invite`).
 
-## Rules for everyone (shown on the Rules page)
+## Rules for everyone (shown on the FAQ & rules page, linked at the bottom of every page)
 
 1. Use numbers and addresses only for family and community matters: never for selling, loans, politics or
    forwarding lists.
