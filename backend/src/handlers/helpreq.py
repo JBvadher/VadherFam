@@ -11,7 +11,8 @@ import re
 import secrets
 from datetime import date
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
+from botocore.exceptions import ClientError
 
 from . import auth, common, directory
 
@@ -27,6 +28,42 @@ def _t():
 
 def _get(hid: str) -> dict | None:
     return _t().get_item(Key={"pk": "help", "sk": hid}).get("Item") if hid else None
+
+
+def _save(req: dict) -> bool:
+    """Write the request only if nobody else changed it since we read it (two admins at once)."""
+    ver = int(req.get("ver", 0))
+    cond = Attr("ver").not_exists() if ver == 0 else Attr("ver").eq(ver)
+    try:
+        _t().put_item(Item={**req, "ver": ver + 1}, ConditionExpression=cond)
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
+
+
+BUSY = {"error": "Another admin changed this request just now. Please refresh and try again."}
+
+
+def _admins() -> list[dict]:
+    supers = auth.admin_phones()
+    items, kwargs = [], {"FilterExpression": Attr("sk").eq("member")}
+    while True:
+        page = _t().scan(**kwargs)
+        items += [m for m in page.get("Items", []) if m.get("role") in common.ADMIN_ROLES or m.get("phone") in supers]
+        if "LastEvaluatedKey" not in page:
+            return items
+        kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
+
+
+def _reviewers_short(req: dict) -> int:
+    """How many more approvals are needed than there are admins allowed to give them."""
+    if req.get("status") != "pending":
+        return 0
+    needed = APPROVALS_NEEDED - len(req.get("approvals", []))
+    able = sum(1 for a in _admins() if _review_problem(req, a) is None)
+    return max(0, needed - able)
 
 
 def _rows(pk: str) -> list[dict]:
@@ -115,7 +152,10 @@ def route_one(event: dict, member: dict) -> dict:
         "story": req.get("story"), "upi_id": req.get("upi_id") if req.get("status") == "approved" or manages else None,
         "raised_by_name": names.get(req.get("raised_by", ""), "A member"),
         "approvals": [{"name": names.get(a["phone"], "An admin"), "note": a.get("note"), "at": a.get("at")} for a in req.get("approvals", [])],
-        "rejection": req.get("rejection"),
+        "rejection": ({"name": names.get(req["rejection"].get("phone", ""), "An admin"),
+                       "note": req["rejection"].get("note"), "at": req["rejection"].get("at")}
+                      if req.get("rejection") else None),
+        "reviewers_short": _reviewers_short(req),
         "can_manage": manages, "can_review": admin and req.get("status") == "pending" and _review_problem(req, member) is None,
         "gifts_list": [{
             "id": g["sk"], "at": g.get("at"), "amount": int(g["amount"]),
@@ -263,7 +303,8 @@ def route_review(event: dict, admin: dict) -> dict:
             req.update(status="approved", approved_at=now)
     else:
         return common.response(400, {"error": "Bad request."})
-    _t().put_item(Item=req)
+    if not _save(req):
+        return common.response(409, BUSY)
     common.audit(admin["phone"], f"help_{data.get('decision')}", req["sk"])
     return common.response(200, {"status": req["status"], "approvals": len(req.get("approvals", []))})
 
@@ -273,6 +314,7 @@ def route_close(event: dict, admin: dict) -> dict:
     if not req or req.get("status") != "approved":
         return common.response(400, {"error": "Only an open request can be closed."})
     req.update(status="closed", closed_at=common.now_utc().isoformat(), closed_by=admin["phone"])
-    _t().put_item(Item=req)
+    if not _save(req):
+        return common.response(409, BUSY)
     common.audit(admin["phone"], "help_closed", req["sk"])
     return common.response(200, {"ok": True})

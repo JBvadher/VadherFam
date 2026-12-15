@@ -73,7 +73,7 @@ export default function LoginPage() {
     <div className="mx-auto max-w-md">
       <div className="mb-6 text-center">
         <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full border-2 border-gold-500 bg-maroon-700 font-serif text-3xl font-bold text-gold-100 shadow">
-          વ
+          ર
         </div>
         <h1 className="font-serif text-3xl font-bold text-maroon-800">રાજપૂત નાડોદા પરિવાર</h1>
         <p className="font-serif text-gold-700">Rajput Nadoda Parivar · Community Directory</p>

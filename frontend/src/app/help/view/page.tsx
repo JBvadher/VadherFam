@@ -68,6 +68,13 @@ function View() {
 
       {error && <Alert>{error}</Alert>}
 
+      {r.status === "pending" && (r.reviewers_short ?? 0) > 0 && (
+        <Alert>
+          This request can&apos;t be approved yet: it needs {r.reviewers_short} more admin{r.reviewers_short === 1 ? "" : "s"} who
+          didn&apos;t raise it and aren&apos;t from the family it helps. Ask the super admin to add another admin.
+        </Alert>
+      )}
+
       {r.status === "approved" && r.upi_id && <Give r={r} qr={qr} onGive={(b) => act("/api/help/give", b)} />}
 
       {r.can_review && <Review onReview={(b) => act("/api/admin/help/review", b)} approvals={r.approvals.length} />}
@@ -82,7 +89,7 @@ function View() {
             </li>
           ))}
         </ul>
-        {r.rejection && <Alert>Not approved: {r.rejection.note}</Alert>}
+        {r.rejection && <Alert>Not approved by {r.rejection.name}: {r.rejection.note}</Alert>}
       </Card>
 
       <Card>

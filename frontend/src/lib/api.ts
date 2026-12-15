@@ -168,7 +168,8 @@ export type HelpDetail = HelpSummary & {
   upi_id?: string | null;
   raised_by_name: string;
   approvals: { name: string; note?: string; at: string }[];
-  rejection?: { note: string; at: string } | null;
+  rejection?: { name: string; note: string; at: string } | null;
+  reviewers_short?: number;
   can_manage: boolean;
   can_review: boolean;
   gifts_list: { id: string; at: string; amount: number; name: string; private: boolean; confirmed: boolean; reversed: boolean; mine: boolean; ref?: string | null }[];
