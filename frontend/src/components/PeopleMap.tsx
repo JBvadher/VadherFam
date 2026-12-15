@@ -17,7 +17,7 @@ function esc(s: string) {
 function bubble(hh: number, people: number) {
   const s = Math.round(Math.min(70, 34 + Math.sqrt(people) * 2.6));
   return L.divIcon({
-    html: `<div style="width:${s}px;height:${s}px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#a23a41,#5e171c);color:#fff;border:2px solid #e2c88f;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-family:inherit">
+    html: `<div style="width:${s}px;height:${s}px;border-radius:9999px;background:radial-gradient(circle at 35% 30%,#d8501f,#8f1d0e);color:#fff;border:2px solid #fcc579;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-family:inherit">
       <b style="font-size:13px">${hh}</b><span style="font-size:10px;color:#f6ecd6">${people}</span></div>`,
     className: "",
     iconSize: [s, s],
@@ -33,8 +33,10 @@ export default function PeopleMap({ points }: { points: MapPoint[] }) {
     if (!el.current) return;
     // Start on Gujarat; zooming out shows India, then the world.
     const map = L.map(el.current, { center: [22.5, 71.8], zoom: 7, minZoom: 2, worldCopyJump: true });
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
+      // OpenStreetMap's tile servers refuse requests that don't say which site they come from
+      referrerPolicy: "strict-origin-when-cross-origin",
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
 

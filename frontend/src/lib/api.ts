@@ -37,7 +37,12 @@ export type Member = {
   listed_household?: string;
   created_at?: string;
   approved_by?: string;
+  person_name?: string | null;
+  display_name?: string;
+  suggestion?: { household_id: string; person_id?: string | null; how: string; person_name?: string | null; head_name?: string | null } | null;
 };
+
+export type HideGroup = "contact" | "birth" | "address" | "work" | "education" | "inlaws" | "about";
 
 export type PlaceRef = { id: string; name_gu: string; name_en: string };
 export type Place = PlaceRef & { people: number; households: number };
@@ -76,6 +81,8 @@ export type Person = {
   city?: string;
   country?: string;
   hide_contact?: boolean;
+  hidden?: HideGroup[];
+  inlaws_text?: string | null;
   source?: string;
   can_edit?: boolean;
   household?: { id: string; residence_text?: string; residence?: PlaceRef | null; phones: string[] };
@@ -84,9 +91,8 @@ export type Person = {
 export type Household = {
   id: string;
   source?: string;
-  occupation_text?: string;
-  inlaws_text?: string;
   residence_text?: string;
+  hide_phones?: boolean | null;
   city?: string;
   note?: string;
   residence?: PlaceRef | null;
@@ -139,3 +145,33 @@ export function handleAuthError(e: unknown) {
   }
   return false;
 }
+
+export type HelpSummary = {
+  id: string;
+  title: string;
+  cause: string;
+  status: "pending" | "approved" | "rejected" | "closed";
+  amount_needed: number;
+  deadline?: string;
+  beneficiary_name: string;
+  beneficiary_person_id?: string;
+  created_at: string;
+  approved_at?: string;
+  closed_at?: string;
+  given: number;
+  confirmed: number;
+  gifts: number;
+};
+
+export type HelpDetail = HelpSummary & {
+  story: string;
+  upi_id?: string | null;
+  raised_by_name: string;
+  approvals: { name: string; note?: string; at: string }[];
+  rejection?: { note: string; at: string } | null;
+  can_manage: boolean;
+  can_review: boolean;
+  gifts_list: { id: string; at: string; amount: number; name: string; private: boolean; confirmed: boolean; reversed: boolean; mine: boolean; ref?: string | null }[];
+  spends: { at: string; amount: number; what: string; by: string }[];
+  spent: number;
+};

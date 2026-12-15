@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { api, type Household, type Person } from "@/lib/api";
-import { MARITAL, WORK_TYPES } from "@/lib/format";
+import { api, type HideGroup, type Household, type Person } from "@/lib/api";
+import { HIDE_OPTIONS, MARITAL, RELATIONS, WORK_TYPES } from "@/lib/format";
+import { bi } from "@/lib/lang";
 import { Alert, Button, Card, Field, Heading, inputCls } from "./ui";
 
 type Values = Record<string, string | boolean>;
+const OTHER = "__other";
 
 const BLOOD = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -14,11 +16,14 @@ function initial(p?: Person): Values {
   const keys = [
     "full_name", "full_name_en", "gender", "birth_date", "birth_year", "marital_status", "father_or_husband", "relation_to_head",
     "relation_en", "education", "education_detail", "occupation_type", "occupation", "business_name", "business_details",
-    "work_place", "mobile", "whatsapp", "email", "blood_group", "about", "address_text", "city", "country",
+    "work_place", "mobile", "whatsapp", "email", "blood_group", "about", "address_text", "city", "country", "inlaws_text",
   ] as const;
   for (const k of keys) v[k] = p?.[k] != null ? String(p[k]) : "";
-  v.hide_contact = !!p?.hide_contact;
   v.is_deceased = !!p?.is_deceased;
+  // what to hide from people outside the family; the old "hide contact" switch is now the "contact" choice
+  const hidden = new Set<HideGroup>(p?.hidden ?? []);
+  if (p?.hide_contact) hidden.add("contact");
+  v.hidden = [...hidden].sort().join(",");
   return v;
 }
 
@@ -26,8 +31,8 @@ function initialHousehold(h?: Household): Values {
   return {
     residence_text: h?.residence_text ?? "",
     city: h?.city ?? "",
-    inlaws_text: h?.inlaws_text ?? "",
     phones: (h?.phones ?? []).join(", "),
+    hide_phones: !!h?.hide_phones,
     lat: h?.location?.precision === "pin" ? String(h.location.lat) : "",
     lng: h?.location?.precision === "pin" ? String(h.location.lng) : "",
   };
@@ -57,7 +62,23 @@ export default function ProfileForm({
   const editHousehold = newHousehold || household?.can_edit;
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV((s) => ({ ...s, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
-  const setH = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setHv((s) => ({ ...s, [k]: e.target.value }));
+  const setH = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setHv((s) => ({ ...s, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
+  const hidden = new Set(String(v.hidden).split(",").filter(Boolean));
+  const toggleHidden = (g: string) => {
+    const next = new Set(hidden);
+    if (next.has(g)) next.delete(g);
+    else next.add(g);
+    setV((s) => ({ ...s, hidden: [...next].sort().join(",") }));
+  };
+  const knownRelation = RELATIONS.find(([gu]) => gu === v.relation_to_head);
+  const [otherRelation, setOtherRelation] = useState(!!v.relation_to_head && !knownRelation);
+  const pickRelation = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (e.target.value === OTHER) return setOtherRelation(true);
+    setOtherRelation(false);
+    const r = RELATIONS.find(([gu]) => gu === e.target.value);
+    setV((s) => ({ ...s, relation_to_head: r?.[0] ?? "", relation_en: r?.[1] ?? "" }));
+  };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -67,6 +88,11 @@ export default function ProfileForm({
     const changed: Values = {};
     for (const [k, val] of Object.entries(v)) if (val !== before[k] || !person) changed[k] = val;
     if (changed.birth_date) delete changed.birth_year;
+    const body: Record<string, unknown> = { ...changed };
+    if ("hidden" in changed) {
+      body.hidden = String(changed.hidden).split(",").filter(Boolean);
+      body.hide_contact = false; // replaced by the "contact" choice
+    }
     const hb = initialHousehold(household);
     const hchanged: Record<string, unknown> = {};
     if (editHousehold)
@@ -79,7 +105,7 @@ export default function ProfileForm({
           household_id: householdId,
           new_household: newHousehold,
           this_is_me: thisIsMe,
-          person: changed,
+          person: body,
           household: hchanged,
         },
       });
@@ -122,8 +148,33 @@ export default function ProfileForm({
             </select>
           </Field>
           {text("father_or_husband", "પિતા / પતિનું નામ · Father's / husband's name")}
-          {text("relation_to_head", "સંબંધ · Relation to head of family", { placeholder: "પુત્ર, પત્ની, પુત્રવધૂ…" })}
-          {text("relation_en", "Relation (English)", { placeholder: "Son, Wife, Daughter-in-law…" })}
+          <Field label="સંબંધ · Relation to head of family">
+            <select value={otherRelation ? OTHER : String(v.relation_to_head)} onChange={pickRelation} className={inputCls}>
+              <option value="">—</option>
+              {RELATIONS.map(([gu, en]) => (
+                <option key={gu} value={gu}>
+                  {gu} · {en}
+                </option>
+              ))}
+              <option value={OTHER}>બીજું · Other…</option>
+            </select>
+          </Field>
+          {otherRelation ? (
+            <div className="grid grid-cols-2 gap-2">
+              {text("relation_to_head", "સંબંધ (ગુજરાતી) · Relation", { placeholder: "e.g. ભાણી" })}
+              {text("relation_en", "Relation (English)", { placeholder: "e.g. Niece" })}
+            </div>
+          ) : (
+            <div />
+          )}
+          <div className="sm:col-span-2">
+            {text(
+              "inlaws_text",
+              v.gender === "F" ? "પિયર / મોસાળ · Parents' family / mother's side" : "સાસરું / મોસાળ · In-laws / mother's side",
+              { placeholder: "Name, village" },
+              "Only for this person.",
+            )}
+          </div>
           <Field label="બ્લડ ગ્રુપ · Blood group">
             <select value={String(v.blood_group)} onChange={set("blood_group")} className={inputCls}>
               {BLOOD.map((b) => (
@@ -171,9 +222,7 @@ export default function ProfileForm({
           {text("mobile", "મોબાઈલ · Mobile", { inputMode: "tel", placeholder: "98xxx xxxxx" })}
           {text("whatsapp", "WhatsApp (if different)", { inputMode: "tel" })}
           {text("email", "ઇમેઇલ · Email", { type: "email" })}
-          <label className="flex items-center gap-2 self-end pb-2 text-sm">
-            <input type="checkbox" checked={!!v.hide_contact} onChange={set("hide_contact")} /> Show my mobile and email only to my family and admins
-          </label>
+          <div />
           <div className="sm:col-span-2">
             {text("address_text", "પોતાનું સરનામું · Own address (only if you live away from the family)", { placeholder: "e.g. studying or working in another city" })}
           </div>
@@ -184,6 +233,21 @@ export default function ProfileForm({
               <textarea value={String(v.about)} onChange={set("about")} rows={3} className={inputCls} />
             </Field>
           </div>
+        </div>
+      </Card>
+
+      <Card>
+        <Heading>ગોપનીયતા · Privacy</Heading>
+        <p className="mb-3 text-sm text-muted">
+          {bi("આ વિગતો ફક્ત પરિવાર અને એડમિન જોઈ શકે · Hide these from everyone except this family and the admins.")} Hidden details also don&apos;t
+          show up in searches.
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {HIDE_OPTIONS.map(([g, label]) => (
+            <label key={g} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={hidden.has(g)} onChange={() => toggleHidden(g)} /> 🔒 {bi(label)}
+            </label>
+          ))}
         </div>
       </Card>
 
@@ -202,11 +266,10 @@ export default function ProfileForm({
             <Field label="ઘરના ફોન · Family phone numbers" hint="Separate with commas.">
               <input value={String(hv.phones)} onChange={setH("phones")} className={inputCls} />
             </Field>
-            <div className="sm:col-span-2">
-              <Field label="સાસરું / મોસાળ · In-laws">
-                <input value={String(hv.inlaws_text)} onChange={setH("inlaws_text")} className={inputCls} />
-              </Field>
-            </div>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" checked={!!hv.hide_phones} onChange={setH("hide_phones")} /> 🔒{" "}
+              {bi("ઘરના ફોન છુપાવો · Hide the family numbers from people outside the family")}
+            </label>
             {isAdmin && (
               <>
                 <Field label="Map pin latitude (admin)" hint="Optional. Overrides the address lookup, e.g. 22.5645">

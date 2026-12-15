@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, inputCls, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
+import { bi, NameText, T } from "@/lib/lang";
 
 const QUICK = [
   ["CA", "સી.એ."],
@@ -32,8 +33,9 @@ export default function Home() {
     <div className="space-y-6">
       <div className="text-center">
         <p className="font-serif text-sm tracking-widest text-gold-700">॥ જય માતાજી ॥</p>
-        <h1 className="mt-1 font-serif text-3xl font-bold text-maroon-800 sm:text-4xl">વાઢેર પરિવાર નિર્દેશિકા</h1>
-        <p className="font-serif text-gold-700">Vadher Parivar Directory</p>
+        <h1 className="lang-gu mt-1 block font-serif text-3xl font-bold text-maroon-800 sm:text-4xl">રાજપૂત નાડોદા પરિવાર</h1>
+        <p className="lang-en title-en font-serif text-gold-700">Rajput Nadoda Parivar</p>
+        <p className="text-sm text-muted">{bi("સદ્ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
       </div>
 
       <Card>
@@ -44,7 +46,7 @@ export default function Home() {
           }}
           className="flex gap-2"
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય… e.g. Mohanbhai, Anand, doctor" className={`${inputCls} py-3 text-lg`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય, મોબાઈલ… e.g. Mohanbhai, Anand, doctor, 98xxx" className={`${inputCls} py-3 text-lg`} />
           <button className="rounded-lg bg-maroon-700 px-6 font-semibold text-white hover:bg-maroon-800">શોધો</button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
@@ -69,7 +71,7 @@ export default function Home() {
             <div className="flex items-center gap-3">
               <Monogram name={o.me.full_name} />
               <div className="min-w-0 flex-1">
-                <div className="font-serif font-semibold text-maroon-800">{o.me.full_name}</div>
+                <div className="font-serif font-semibold text-maroon-800"><NameText gu={o.me.full_name} en={o.me.full_name_en} /></div>
                 <div className="text-sm text-muted">Keep your education, work and contact details up to date.</div>
               </div>
               <LinkButton href={`/edit/?id=${o.me.id}`} kind="outline">Edit</LinkButton>
@@ -91,7 +93,7 @@ export default function Home() {
               <li key={p.id}>
                 <Link href={`/search/?place=${p.id}`} className="flex items-center justify-between py-2 hover:text-maroon-700">
                   <span>
-                    {p.name_gu} <span className="text-muted">· {p.name_en}</span>
+                    <T gu={p.name_gu} en={p.name_en} />
                   </span>
                   <span className="text-muted">
                     <b className="text-ink">{p.households}</b> households · <b className="text-ink">{p.people}</b> people

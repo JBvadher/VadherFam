@@ -106,3 +106,14 @@ sam deploy --parameter-overrides \
 ```
 
 The `SmsTemplate` parameter must match the DLT template word for word (the default already does).
+
+## Upgrading to per-person in-laws (once, after deploying the December 2026 round 3)
+
+In-laws used to be saved once per family. After deploying, move any in-laws typed on the website to the person
+who typed them (dry run first, then `--apply`):
+
+```bash
+cd backend
+python scripts/move_inlaws_to_people.py --directory "$DIRECTORY_TABLE" --app "$APP_TABLE"
+python scripts/move_inlaws_to_people.py --directory "$DIRECTORY_TABLE" --app "$APP_TABLE" --apply
+```

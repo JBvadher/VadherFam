@@ -9,8 +9,11 @@ import { age, education, MARITAL, PRECISION, WORK_TYPES } from "@/lib/format";
 import { Phones, workLine } from "@/components/PersonCard";
 import InviteButton from "@/components/InviteButton";
 import { Alert, Badge, Button, Card, Heading, LinkButton, Monogram, Spinner } from "@/components/ui";
+import { bi, NameText, T } from "@/lib/lang";
+import SendToAdmin from "@/components/SendToAdmin";
 
-type Data = { person: Person; household: Household; family: Person[] };
+type Likes = { count: number; mine: boolean };
+type Data = { person: Person; household: Household; family: Person[]; likes?: Likes };
 
 function PersonView() {
   const { ok, member } = useRequireMember();
@@ -30,7 +33,12 @@ function PersonView() {
   if (!ok || !d) return <Spinner />;
   const { person: p, household: h } = d;
   const admin = isAdmin(member);
-  const phones = [p.mobile, p.whatsapp].filter((x): x is string => !!x);
+  const phones = [p.mobile, p.whatsapp].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+
+  async function like() {
+    const r = await api<Likes>("/api/person/like", { body: { person_id: p.id } }).catch((e) => setError(e.message));
+    if (r && d) setD({ ...d, likes: r });
+  }
 
   async function remove() {
     if (!window.confirm(`Remove ${p.full_name} from the directory?`)) return;
@@ -44,10 +52,16 @@ function PersonView() {
         <div className="flex flex-wrap items-start gap-4">
           <Monogram name={p.full_name} size={72} />
           <div className="min-w-0 flex-1">
-            <h1 className="font-serif text-2xl font-bold text-maroon-800 sm:text-3xl">{p.full_name}</h1>
-            <div className="text-muted">{p.full_name_en}</div>
+            <h1 className="font-serif text-2xl font-bold text-maroon-800 sm:text-3xl">
+              <NameText gu={p.full_name} en={p.full_name_en} />
+            </h1>
+            <div className="lang-both text-muted">{p.full_name_en}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {p.relation_to_head && <Badge tone="stone">{p.relation_to_head}{p.relation_en ? ` · ${p.relation_en}` : ""}</Badge>}
+              {p.relation_to_head && (
+                <Badge tone="stone">
+                  <T gu={p.relation_to_head} en={p.relation_en} />
+                </Badge>
+              )}
               {p.is_deceased && <Badge tone="stone">સ્વર્ગસ્થ · Late</Badge>}
               {p.blood_group && <Badge tone="maroon">🩸 {p.blood_group}</Badge>}
             </div>
@@ -56,6 +70,16 @@ function PersonView() {
             {p.can_edit && <LinkButton href={`/edit/?id=${p.id}`}>✎ વિગતો બદલો · Edit</LinkButton>}
             {admin && <InviteButton personId={p.id} name={p.full_name} />}
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gold-100 pt-3 text-sm">
+          <button
+            onClick={like}
+            className={`rounded-full border px-3 py-1 ${d.likes?.mine ? "border-maroon-700 bg-maroon-50 font-semibold text-maroon-800" : "border-stone-300 text-muted hover:bg-stone-50"}`}
+            title="A thumbs-up for this person: helpful, good work for the community"
+          >
+            👍 {d.likes?.count ?? 0}
+          </button>
+          <SendToAdmin kind="report" personId={p.id} label={bi("જાણ કરો · Report")} />
         </div>
       </Card>
 
@@ -67,6 +91,7 @@ function PersonView() {
             <Item label="લગ્ન · Marital status" value={p.marital_status ? MARITAL[p.marital_status] ?? p.marital_status : null} />
             <Item label="પિતા / પતિ · Father / husband" value={p.father_or_husband} />
             <Item label="અભ્યાસ · Education" value={[education(p.education), p.education_detail].filter(Boolean).join(" · ")} />
+            <Item label={p.gender === "F" ? "પિયર / મોસાળ · Parents' family / mother's side" : "સાસરું / મોસાળ · In-laws / mother's side"} value={p.inlaws_text} />
             <Item label="વિશે · About" value={p.about} />
           </dl>
         </Card>
@@ -74,7 +99,7 @@ function PersonView() {
           <Heading>વ્યવસાય અને સંપર્ક · Work & contact</Heading>
           <dl className="space-y-2 text-sm">
             <Item label="કામ · Work" value={[p.occupation_type ? WORK_TYPES[p.occupation_type] : "", workLine(p)].filter(Boolean).join(" — ")} />
-            {p.occupation_from_list && <p className="text-xs text-muted">From the printed family list (the family&apos;s work line).</p>}
+            {p.occupation_from_list && <p className="text-xs text-muted">From the printed family list.</p>}
             <Item label="વિગત · Business / job details" value={p.business_details} />
             <Item label="ક્યાં · Works at" value={p.work_place} />
             <Item label="ઇમેઇલ · Email" value={p.email} />
@@ -102,12 +127,14 @@ function PersonView() {
               <Monogram name={f.full_name} size={34} />
               <div className="min-w-0 flex-1">
                 <Link href={`/person/?id=${f.id}`} className="text-maroon-800 hover:underline">
-                  {f.full_name}
+                  <NameText gu={f.full_name} en={f.full_name_en} />
                 </Link>
                 <div className="text-xs text-muted">
-                  {[f.relation_to_head, f.relation_en, age(f.birth_year), education(f.education), workLine(f)].filter(Boolean).join(" · ")}
+                  {f.relation_to_head && <T gu={f.relation_to_head} en={f.relation_en} />}
+                  {[age(f.birth_year), education(f.education), workLine(f)].filter(Boolean).map((x) => ` · ${x}`)}
                 </div>
               </div>
+              {(f.mobile || f.whatsapp) && <span className="hidden text-xs text-ink sm:inline">📞 {f.mobile || f.whatsapp}</span>}
             </li>
           ))}
         </ul>
@@ -118,11 +145,14 @@ function PersonView() {
             value={h.location ? `${h.location.label ?? ""}${h.location.precision ? ` (${PRECISION[h.location.precision] ?? h.location.precision})` : ""}` : "not placed yet"}
           />
           <Item label="મૂળ વતન · Native village" value={h.native ? `${h.native.name_gu} · ${h.native.name_en}` : null} />
-          <Item label="વ્યવસાય (છાપેલ) · Family work (as printed)" value={h.occupation_text} />
-          <Item label="સાસરું / મોસાળ · In-laws" value={h.inlaws_text} />
           <Item label="સ્ત્રોત · Source" value={h.source} />
         </dl>
-        <Phones phones={h.phones} />
+        {h.phones.length > 0 && (
+          <div className="mt-3">
+            <div className="text-xs text-muted">{bi("ઘરના ફોન (છાપેલ યાદીમાંથી) · Family numbers (from the printed list)")}</div>
+            <Phones phones={h.phones} />
+          </div>
+        )}
       </Card>
 
       {admin && (
@@ -139,8 +169,8 @@ function PersonView() {
 function Item({ label, value }: { label: string; value?: string | null }) {
   return (
     <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-ink">{value || "—"}</dd>
+      <dt className="text-xs text-muted">{bi(label)}</dt>
+      <dd className="text-ink">{value ? bi(value) : "—"}</dd>
     </div>
   );
 }

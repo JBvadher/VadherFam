@@ -7,25 +7,32 @@ import "@fontsource/noto-serif-gujarati/500.css";
 import "@fontsource/noto-serif-gujarati/700.css";
 import "./globals.css";
 import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { LANG_KEY } from "@/lib/langKey";
 
 
 const api = process.env.NEXT_PUBLIC_API_URL || "";
 
 export const metadata: Metadata = {
-  title: "વાઢેર પરિવાર · Vadher Parivar",
-  description: "Private family directory. Members only.",
+  title: "રાજપૂત નાડોદા પરિવાર · Rajput Nadoda Parivar",
+  description: "Private community directory. Members only.",
   robots: { index: false, follow: false },
-  referrer: "no-referrer",
+  // Other sites see only this site's address, never the page (links carry one-time tokens).
+  // OpenStreetMap's map tiles need at least that much.
+  referrer: "strict-origin-when-cross-origin",
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#5e171c" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#8f1d0e" };
+
+// Set the chosen language before the page paints, so it doesn't flicker (see lib/lang.tsx).
+const langScript = `try{document.documentElement.dataset.lang=localStorage.getItem("${LANG_KEY}")||"both"}catch(e){document.documentElement.dataset.lang="both"}`;
 
 // Limits what the page may load or talk to (the site is static, so this is set here rather than as a header).
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://*.tile.openstreetmap.org",
+  "img-src 'self' data: https://tile.openstreetmap.org",
   "font-src 'self' data:",
   `connect-src 'self' ${api}`,
   "frame-src 'none'",
@@ -36,17 +43,15 @@ const csp = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="gu">
+    <html lang="gu" data-lang="both" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: langScript }} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={csp} />}
       </head>
       <body className="min-h-screen font-sans text-ink antialiased">
         <Nav />
         <main className="mx-auto max-w-5xl px-4 pb-20 pt-6">{children}</main>
-        <footer className="border-t border-gold-300/50 py-6 text-center text-xs text-muted">
-          <div className="font-serif text-sm text-gold-700">❖ વાઢેર પરિવાર ❖</div>
-          Private family directory · Only for approved family members · Every search is recorded
-        </footer>
+        <Footer />
       </body>
     </html>
   );
