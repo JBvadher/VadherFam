@@ -81,7 +81,7 @@ def route_accept(event: dict) -> dict:
     problem = passwords.password_problem(password, phone)
     if problem:
         return common.response(400, {"error": problem})
-    if not inv.get("phone") and (auth.get_member(phone) or passwords.has_password(phone)):
+    if not inv.get("phone") and (phone in auth.admin_phones() or auth.get_member(phone) or passwords.has_password(phone)):
         # an open link must never take over someone else's existing account
         return common.response(409, {"error": "This number already has an account. Ask an admin for a link made for this number."})
     t = common.app_table()
