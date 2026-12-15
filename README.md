@@ -23,6 +23,7 @@ It runs entirely on AWS in Mumbai (`ap-south-1`), the same way as AstroPulse and
 | Feature | Where |
 | --- | --- |
 | Mobile number + OTP login (codes hashed, expire in 10 min, 5 tries, rate-limited per number and per IP) | `/login`, `handlers/auth.py` |
+| Admin login with mobile number + password (salted PBKDF2 hash, admins only, 10 wrong tries a day) | `/login`, `handlers/passwords.py` |
 | Automatic approval for numbers printed in the family lists; everyone else waits for an admin | `/pending`, `/admin` |
 | Search by name (Gujarati or English), village, surname, education or profession, with synonyms ("CA", "doctor", "બોરવેલ") | `/search`, `reference/professions.json` |
 | Person and household pages with call and WhatsApp buttons | `/person/?id=...` |
@@ -60,32 +61,11 @@ family members), and `cd frontend && npx tsc --noEmit && npx eslint . && npm run
 
 ## Go live
 
-Run these from a computer with AWS credentials for the account (`aws configure`) and the SAM CLI.
+Step-by-step commands are in [docs/DEPLOY.md](docs/DEPLOY.md): `sam deploy` the API and tables, load the
+list, set the admin password, connect the repo to Amplify, and (after DLT approval) switch SMS codes on.
 
-1. **SMS sender in India.** Register the sender ID (header) and the OTP template on a DLT portal
-   (Jio, Vodafone Idea, etc.). The template text must match `SmsTemplate`, for example
-   `{#var#} is your Vadher Parivar login code. It expires in 10 minutes.` Then in the AWS console
-   (End User Messaging SMS / SNS text messaging, Mumbai): request production access out of the SMS sandbox,
-   register the sender ID with the DLT entity ID and template ID, and raise the monthly SMS spend limit
-   (the default is USD 1).
-2. **API and database.**
-   ```bash
-   cd backend
-   sam build
-   sam deploy --guided   # stack vadher-parivar, region ap-south-1 (saved in samconfig.toml)
-   ```
-   Parameters: `AllowedOrigin` = the website address from step 4 (use `*` for the very first deploy, then
-   redeploy), `AdminPhones` = comma-separated admin numbers like `9198xxxxxxxx` (kept out of git),
-   `SmsSenderId`, `DltEntityId`, `DltTemplateId`, `SmsTemplate`. Note the outputs `ApiUrl` and
-   `DirectoryTableName`.
-3. **Data.** Put the family list JSON in `data/private/` and run
-   `python scripts/import_directory.py ../data/private/family-list-extracted.json --table <DirectoryTableName>`.
-   Re-running it for the same households replaces them.
-4. **Website.** In the Amplify console, create an app from this GitHub repo, branch `main`. Amplify picks up
-   `amplify.yml` (app root `frontend`). Set the environment variable `NEXT_PUBLIC_API_URL` to `ApiUrl`, deploy,
-   then set `AllowedOrigin` to the Amplify address (or your own domain) and `sam deploy` again.
-5. **First admin.** Any number in `AdminPhones` becomes admin when it logs in. Admins approve or block
-   everyone else in `/admin`.
+Admins (numbers in the `AdminPhones` deploy parameter) can log in with number + password, which works even
+before SMS is set up. Set the password with `backend/scripts/set_admin_password.py` or on the `/admin` page.
 
 ## Data notes
 

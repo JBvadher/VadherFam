@@ -150,3 +150,37 @@ def test_logout_ends_session(api):
     token, _ = login(api_mod, sent, LISTED)
     call(api_mod, "POST", "/api/auth/logout", token=token)
     assert call(api_mod, "GET", "/api/me", token=token)[0] == 401
+
+
+def test_admin_password_login(api, monkeypatch):
+    api_mod, sent = api
+    from handlers import passwords
+    monkeypatch.setattr(passwords, "ITERATIONS", 1000)
+    pw = "test-password-123"
+    # nobody has a password yet
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": pw})[0] == 400
+    passwords.save_password(ADMIN, pw)
+    st, out = call(api_mod, "POST", "/api/auth/password", {"phone": "+" + ADMIN, "password": pw})
+    assert st == 200 and out["member"]["role"] == "admin"
+    assert call(api_mod, "GET", "/api/admin/members", token=out["token"])[0] == 200
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "wrong-password"})[0] == 400
+    # change it from the admin page; old one stops working
+    assert call(api_mod, "POST", "/api/admin/password", {"password": "short"}, token=out["token"])[0] == 400
+    assert call(api_mod, "POST", "/api/admin/password", {"password": "another-pass-456"}, token=out["token"])[0] == 200
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": pw})[0] == 400
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "another-pass-456"})[0] == 200
+
+
+def test_password_login_is_admin_only_and_limited(api, monkeypatch):
+    api_mod, sent = api
+    from handlers import passwords
+    monkeypatch.setattr(passwords, "ITERATIONS", 1000)
+    passwords.save_password(LISTED, "member-password-1")   # a plain member cannot use password login
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": LISTED, "password": "member-password-1"})[0] == 400
+    member_token, _ = login(api_mod, sent, LISTED)
+    assert call(api_mod, "POST", "/api/admin/password", {"password": "member-password-2"}, token=member_token)[0] == 403
+    passwords.save_password(ADMIN, "admin-password-1")
+    for _ in range(10):
+        call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "nope-nope-nope"}, ip="7.7.7.7")
+    # locked for the day even with the right password
+    assert call(api_mod, "POST", "/api/auth/password", {"phone": ADMIN, "password": "admin-password-1"}, ip="8.8.8.8")[0] == 429

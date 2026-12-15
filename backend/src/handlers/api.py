@@ -1,11 +1,12 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import admin, auth, common, directory
+from . import admin, auth, common, directory, passwords
 
 PUBLIC = {
     ("POST", "/api/auth/code"): auth.route_request_code,
     ("POST", "/api/auth/verify"): auth.route_verify,
+    ("POST", "/api/auth/password"): passwords.route_password_login,
     ("GET", "/api/me"): auth.route_me,
     ("POST", "/api/auth/logout"): auth.route_logout,
     ("POST", "/api/join"): auth.route_join,
@@ -20,6 +21,7 @@ ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
     ("POST", "/api/admin/role"): admin.route_set_role,
     ("GET", "/api/admin/audit"): admin.route_audit,
+    ("POST", "/api/admin/password"): passwords.route_change_password,
 }
 
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, token, type Member } from "./api";
+import { api, ApiError, token, type Member } from "./api";
 
 let cached: Promise<Member | null> | null = null;
 
@@ -9,8 +9,9 @@ export function loadMember(): Promise<Member | null> {
   if (!token.get()) return Promise.resolve(null);
   cached ??= api<{ member: Member }>("/api/me")
     .then((r) => r.member)
-    .catch(() => {
-      token.clear();
+    .catch((e) => {
+      cached = null; // try again next time; only a real "logged out" answer ends the session
+      if (e instanceof ApiError && e.status === 401) token.clear();
       return null;
     });
   return cached;

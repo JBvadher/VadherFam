@@ -87,6 +87,8 @@ export default function AdminPage() {
         </table>
       </section>
 
+      <PasswordForm />
+
       <section>
         <h2 className="text-lg font-semibold">Recent activity</h2>
         <p className="text-sm text-stone-600">Who logged in, searched and opened which profile. Kept so misuse of numbers can be traced.</p>
@@ -104,4 +106,36 @@ export default function AdminPage() {
 
 function alertLess(e: unknown) {
   if (!handleAuthError(e)) console.error(e);
+}
+
+function PasswordForm() {
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [msg, setMsg] = useState("");
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (pw !== pw2) return setMsg("The two passwords do not match.");
+    try {
+      await api("/api/admin/password", { body: { password: pw } });
+      setPw("");
+      setPw2("");
+      setMsg("Password saved. You can now log in with your number and this password.");
+    } catch (err) {
+      if (!handleAuthError(err)) setMsg((err as Error).message);
+    }
+  }
+
+  return (
+    <section>
+      <h2 className="text-lg font-semibold">Your admin password</h2>
+      <p className="text-sm text-stone-600">Set or change the password for &quot;Admin? Log in with password&quot;. At least 10 characters.</p>
+      <form onSubmit={save} className="mt-2 flex max-w-xl flex-wrap gap-2">
+        <input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" className="flex-1 rounded border px-3 py-2" required minLength={10} />
+        <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Type it again" className="flex-1 rounded border px-3 py-2" required minLength={10} />
+        <button className="rounded bg-orange-700 px-4 py-2 font-semibold text-white">Save</button>
+      </form>
+      {msg && <p className="mt-2 text-sm">{msg}</p>}
+    </section>
+  );
 }
