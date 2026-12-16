@@ -88,6 +88,8 @@ def route_audit(event: dict, admin: dict) -> dict:
         p = d["people"].get(m.get("person_id") or "")
         names[m["phone"]] = (p or {}).get("full_name") or m.get("claimed_name") or ""
     who_digits = "".join(c for c in who if c.isdigit())
+    from .matrimony import is_reviewer
+    see_matrimony = is_reviewer(admin)
     t = common.app_table()
     out, day = [], common.now_utc()
     for _ in range(days):
@@ -102,6 +104,8 @@ def route_audit(event: dict, admin: dict) -> dict:
                     continue
                 if what and what not in str(e.get("action", "")).lower():
                     continue
+                if str(e.get("action", "")).startswith("matrimony_") and not see_matrimony:
+                    continue   # who joined or viewed matrimony is for matrimony admins only
                 out.append(e)
             if "LastEvaluatedKey" not in res or len(out) >= 500:
                 break

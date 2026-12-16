@@ -38,10 +38,25 @@ def test_matrimony_only_for_eligible_person_and_parents(api):
     # not browsable until a matrimony admin outside the family checks it
     assert call(api_mod, "GET", "/api/matrimony/browse", token=son_tok)[0] == 403
     q = call(api_mod, "GET", "/api/matrimony/queue", token=sup)[1]["profiles"]
-    assert [x["id"] for x in q] == [son]
+    assert [x["person_id"] for x in q] == [son]
     assert call(api_mod, "POST", "/api/matrimony/review", {"person_id": son, "decision": "approve"}, token=sup)[0] == 400
     assert call(api_mod, "POST", "/api/matrimony/review", {"person_id": son, "decision": "approve", "note": "Called father"}, token=sup)[0] == 200
     assert call(api_mod, "GET", "/api/matrimony/browse", token=dad)[0] == 200
+    # other families see it only by a random reference, never the directory id
+    sup_list = call(api_mod, "GET", "/api/matrimony/browse", token=sup)[1]["profiles"]
+    assert len(sup_list) == 1 and sup_list[0]["id"] != son and sup_list[0]["id"]
+    assert call(api_mod, "GET", "/api/matrimony/view", qs={"id": son}, token=sup)[0] == 404
+    assert call(api_mod, "GET", "/api/matrimony/view", qs={"id": sup_list[0]["id"]}, token=sup)[0] == 200
+    # matrimony activity is for matrimony admins only
+    adm_phone = "919800000206"
+    adm = _approved(api_mod, sup, adm_phone)
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": adm_phone, "role": "admin"}, token=sup)[0] == 200
+    adm = call(api_mod, "POST", "/api/auth/password", {"phone": adm_phone, "password": "family-pass-77"})[1]["token"]
+    acts = lambda tok: [e["action"] for e in call(api_mod, "GET", "/api/admin/audit", token=tok)[1]["events"]]
+    assert any(a.startswith("matrimony_") for a in acts(sup)) and not any(a.startswith("matrimony_") for a in acts(adm))
+    # once married, the profile drops out
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": son, "person": {"marital_status": "married"}}, token=dad)[0] == 200
+    assert call(api_mod, "GET", "/api/matrimony/browse", token=sup)[1]["profiles"] == []
     assert call(api_mod, "GET", "/api/matrimony/queue", token=dad)[0] == 403
 
 
@@ -65,7 +80,8 @@ def test_mentoring_request_accept_with_promise_notes_and_close(api):
     it = call(api_mod, "POST", "/api/mentoring/answer", {"id": rid, "decision": "accept", "promise": True}, token=mentor)[1]["item"]
     assert it["status"] == "accepted" and it["student_contact"] == "919800000211" and it["mentor_contact"] == "919800000212"
     assert call(api_mod, "POST", "/api/mentoring/note", {"id": rid, "note": "First call: subjects"}, token=mentor)[0] == 200
-    assert len(call(api_mod, "GET", "/api/mentoring", token=sup)[1]["all"]) == 1     # admins see every pair
+    pairs = call(api_mod, "GET", "/api/mentoring", token=sup)[1]["all"]     # admins see every pair, not the talks
+    assert len(pairs) == 1 and "notes" not in pairs[0] and "student_contact" not in pairs[0]
     assert call(api_mod, "POST", "/api/mentoring/close", {"id": rid}, token=fam)[0] == 400
     assert call(api_mod, "POST", "/api/mentoring/close", {"id": rid, "note": "Got admission"}, token=fam)[1]["item"]["status"] == "closed"
     # someone without a login can't be asked

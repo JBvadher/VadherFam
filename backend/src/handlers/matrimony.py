@@ -14,6 +14,7 @@ Rules (docs/MATRIMONY.md):
 from __future__ import annotations
 
 import re
+import secrets
 from datetime import date
 
 from boto3.dynamodb.conditions import Key
@@ -156,7 +157,20 @@ def _my_profiles(member: dict) -> list[dict]:
 
 
 def _can_browse(member: dict) -> bool:
-    return is_reviewer(member) or any(p.get("status") == "approved" for p in _my_profiles(member))
+    d = directory.load()
+    return is_reviewer(member) or any(_live(d, p) for p in _my_profiles(member))
+
+
+def _by_ref(ref: str) -> dict | None:
+    """Profiles are known to other families only by a random reference, never the directory person id."""
+    if not ref:
+        return None
+    return next((prof for prof in _q("mat") if prof.get("ref") == ref), None)
+
+
+def _live(d: dict, prof: dict | None) -> bool:
+    """Approved, and the person is still unmarried and of age (a later marriage or engagement takes it down)."""
+    return bool(prof) and prof.get("status") == "approved" and eligible(d["people"].get(prof["sk"]) or {})
 
 
 def _family_line(d: dict, pid: str) -> tuple[str, str]:
@@ -169,7 +183,7 @@ def _card(d: dict, prof: dict, full: bool = False) -> dict:
     p = d["people"].get(prof["sk"]) or {}
     h = d["households"].get(p.get("household_id", ""), {})
     out = {
-        "id": prof["sk"], "first_name": p.get("first_name") or (p.get("full_name") or "").split(" ")[-1],
+        "id": prof.get("ref") or "", "first_name": p.get("first_name") or (p.get("full_name") or "").split(" ")[-1],
         "gender": p.get("gender"), "age": _age_on(prof.get("birth_date"), prof.get("birth_year") or p.get("birth_year")),
         "height_cm": prof.get("height_cm"), "education": prof.get("education"), "work": prof.get("work"),
         "city": prof.get("city"), "native": directory.place_label(d, h.get("native_place_id")),
@@ -192,7 +206,7 @@ def route_mine(event: dict, member: dict) -> dict:
         incoming = [i for i in _q(f"matint#{pid}") if i.get("status") != "withdrawn"]
         outgoing = [i for i in _q(f"matout#{pid}") if i.get("status") != "withdrawn"]
         mine.append({
-            **_card(d, prof, full=True), "person_name": (d["people"].get(pid) or {}).get("full_name"),
+            **_card(d, prof, full=True), "person_id": pid, "person_name": (d["people"].get(pid) or {}).get("full_name"),
             "show_gotra": bool(prof.get("show_gotra")), "gotra_value": prof.get("gotra"),
             "birth_year": prof.get("birth_year"), "contact_name": prof.get("contact_name"),
             "contact_phone": prof.get("contact_phone"), "review_note": prof.get("review_note"),
@@ -257,7 +271,7 @@ def route_save(event: dict, member: dict) -> dict:
         return common.response(400, {"error": "Please fill in every part of the bio data.", "missing": missing})
     now = common.now_utc().isoformat()
     item = {
-        **old, **texts, "pk": "mat", "sk": pid, "birth_date": bd, "birth_year": int(bd[:4]), "height_cm": height,
+        **old, **texts, "pk": "mat", "sk": pid, "ref": old.get("ref") or secrets.token_hex(8), "birth_date": bd, "birth_year": int(bd[:4]), "height_cm": height,
         "contact_phone": phone, "show_gotra": bool(data.get("show_gotra")), "updated_at": now,
         "updated_by": member["phone"], "created_by": old.get("created_by", member["phone"]),
         "created_at": old.get("created_at", now), "consent_by": member["phone"] if not own else None,
@@ -302,7 +316,7 @@ def route_browse(event: dict, member: dict) -> dict:
     qs = common.query_of(event)
     d = directory.load()
     mine = _my_profiles(member)
-    genders = {(d["people"].get(m["sk"]) or {}).get("gender") for m in mine if m.get("status") == "approved"}
+    genders = {(d["people"].get(m["sk"]) or {}).get("gender") for m in mine if _live(d, m)}
     want = {"M": "F", "F": "M"}
     show = {want[g] for g in genders if g in want} or ({"M", "F"} if is_reviewer(member) else set())
     if qs.get("gender") in show:
@@ -315,7 +329,7 @@ def route_browse(event: dict, member: dict) -> dict:
     mine_ids = {m["sk"] for m in mine}
     out = []
     for prof in _q("mat"):
-        if prof.get("status") != "approved" or prof["sk"] in mine_ids:
+        if not _live(d, prof) or prof["sk"] in mine_ids:
             continue
         c = _card(d, prof)
         if c["gender"] not in show or c["age"] is None or not lo <= c["age"] <= hi:
@@ -330,7 +344,7 @@ def route_browse(event: dict, member: dict) -> dict:
 
 def _viewer_pid(member: dict, d: dict, target_gender: str | None) -> str | None:
     for m in _my_profiles(member):
-        if m.get("status") == "approved" and (d["people"].get(m["sk"]) or {}).get("gender") != target_gender:
+        if _live(d, m) and (d["people"].get(m["sk"]) or {}).get("gender") != target_gender:
             return m["sk"]
     return None
 
@@ -338,12 +352,12 @@ def _viewer_pid(member: dict, d: dict, target_gender: str | None) -> str | None:
 def route_view(event: dict, member: dict) -> dict:
     if not _can_browse(member):
         return common.response(403, {"error": "Matrimony profiles are shown only to families who have an approved profile here."})
-    pid = common.query_of(event).get("id", "")
-    prof = _get(pid)
+    prof = _by_ref(common.query_of(event).get("id", ""))
     d = directory.load()
     reviewer = is_reviewer(member)
-    if not prof or (prof.get("status") != "approved" and not reviewer):
+    if not prof or (not _live(d, prof) and not reviewer):
         return common.response(404, {"error": "This profile is not available."})
+    pid = prof["sk"]
     target = d["people"].get(pid) or {}
     viewer_pid = _viewer_pid(member, d, target.get("gender"))
     if not viewer_pid and not reviewer:
@@ -377,16 +391,17 @@ def route_interest(event: dict, member: dict) -> dict:
     data = common.body_of(event)
     action = str(data.get("action", ""))
     d = directory.load()
-    mine, other = str(data.get("mine", "")), str(data.get("other", ""))
+    mine = str(data.get("mine", ""))
     me = _get(mine)
-    if not me or not _manages(member, d["people"].get(mine) or {}) or me.get("status") != "approved":
+    if not me or not _manages(member, d["people"].get(mine) or {}) or not _live(d, me):
         return common.response(403, {"error": "Your profile must be approved first."})
-    them = _get(other)
+    them = _by_ref(str(data.get("other", "")))   # the other family is known only by its reference
     if not them:
         return common.response(404, {"error": "This profile is not available."})
+    other = them["sk"]
     now = common.now_utc().isoformat()
     if action == "send":
-        if them.get("status") != "approved":
+        if not _live(d, them):
             return common.response(404, {"error": "This profile is not available."})
         if (d["people"].get(mine) or {}).get("gender") == (d["people"].get(other) or {}).get("gender"):
             return common.response(400, {"error": "Bad request."})
@@ -425,7 +440,7 @@ def route_queue(event: dict, member: dict) -> dict:
     for prof in _q("mat"):
         if prof.get("status") == "pending":
             p = d["people"].get(prof["sk"]) or {}
-            out.append({**_card(d, prof, full=True), "person_name": p.get("full_name"), "gotra_value": prof.get("gotra"),
+            out.append({**_card(d, prof, full=True), "person_id": prof["sk"], "person_name": p.get("full_name"), "gotra_value": prof.get("gotra"),
                         "contact_name": prof.get("contact_name"), "contact_phone": prof.get("contact_phone"),
                         "self_joined": bool(prof.get("self_joined")), "consent_by": prof.get("consent_by"),
                         "created_by": prof.get("created_by")})
