@@ -398,11 +398,11 @@ function Parents() {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const load = useCallback(() => {
-    api<{ people: ParentRow[] }>("/api/admin/matrimony-parents").then((r) => setRows(r.people)).catch((e) => setErr(e.message));
+    api<{ people: ParentRow[] }>("/api/matrimony/parents").then((r) => setRows(r.people)).catch((e) => setErr(e.message));
   }, []);
   useEffect(load, [load]);
   const save = (id: string, nos: string[]) =>
-    api("/api/admin/matrimony-parents", { method: "POST", body: { person_id: id, parent_nos: nos } })
+    api("/api/matrimony/parents", { method: "POST", body: { person_id: id, parent_nos: nos } })
       .then(() => { const e = { ...edit }; delete e[id]; setEdit(e); load(); })
       .catch((e) => setErr(e.message));
   return (

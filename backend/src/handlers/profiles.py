@@ -178,6 +178,10 @@ def route_save(event: dict, member: dict) -> dict:
         if not pfields.get("full_name"):
             return common.response(400, {"error": "Please enter the name."})
         hid = str(body.get("household_id") or "")
+        if body.get("this_is_me") and not common.is_super(member):
+            # "this is me" only for a login not yet tied to anyone, and only in its own (or a new) family
+            if member.get("person_id") or (hid and not body.get("new_household") and hid != member.get("household_id")):
+                return common.response(403, {"error": "You can't link yourself to someone else's family. Please ask the super admin."})
         if body.get("new_household") or not hid:
             # a member with no family on record yet may start one for themselves; admins may start any
             if not is_admin and (member.get("household_id") or member.get("role") != "member"):

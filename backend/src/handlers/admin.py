@@ -126,14 +126,18 @@ def route_link(event: dict, admin: dict) -> dict:
     m = auth.get_member(phone) if phone else None
     if not m:
         return common.response(404, {"error": "No such login."})
-    if m.get("phone") != admin["phone"] and common.is_admin(m) and not common.is_super(admin):
-        return common.response(403, {"error": "Only the super admin can change another admin's account."})
+    if common.is_admin(m) and not common.is_super(admin):
+        # an admin's own login included: linking yourself to someone else's family would give you its powers
+        return common.response(403, {"error": "Only the super admin can link an admin's account."})
     pid = str(data.get("person_id") or "")
     d = directory.load()
     if pid:
         p = d["people"].get(pid)
         if not p:
             return common.response(404, {"error": "Person not found."})
+        from .matrimony import in_matrimony_family
+        if not common.is_super(admin) and in_matrimony_family(d, pid):
+            return common.response(403, {"error": "This person's family can open matrimony, so only the super admin can link a login to them."})
         m["person_id"], m["household_id"] = pid, p.get("household_id", "")
     else:
         m.pop("person_id", None)

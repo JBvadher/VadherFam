@@ -59,6 +59,8 @@ MEMBERS = {
     ("POST", "/api/matrimony/interest"): matrimony.route_interest,
     ("GET", "/api/matrimony/queue"): matrimony.route_queue,
     ("POST", "/api/matrimony/review"): matrimony.route_review,
+    ("GET", "/api/matrimony/parents"): matrimony.route_parents,      # checks it's a matrimony admin
+    ("POST", "/api/matrimony/parents"): matrimony.route_set_parents,
 }
 ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
@@ -85,8 +87,6 @@ ADMINS = {
     ("GET", "/api/admin/birthdays"): villages.route_birthdays,
     ("POST", "/api/admin/matrimony-admin"): matrimony.route_set_reviewer,
     ("GET", "/api/admin/matrimony-admins"): matrimony.route_reviewers,
-    ("GET", "/api/admin/matrimony-parents"): matrimony.route_parents,
-    ("POST", "/api/admin/matrimony-parents"): matrimony.route_set_parents,
 }
 
 

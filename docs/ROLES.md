@@ -36,3 +36,10 @@ Other rules:
 5. Change details only for your own family, unless you are an admin helping someone who asked.
 6. Logins, searches, views and changes are recorded.
 7. Anyone can ask an admin to correct or remove their details.
+
+## Linking logins and matrimony
+
+- Only the super admin can link or relink an admin's login, including an admin's own.
+- If a person qualifies for matrimony, or is the parent of someone who does, only the super admin can link a login
+  to them (a linked parent can open that family's matrimony section).
+- "This is me" works only for a login not yet tied to anyone, in its own or a new family.

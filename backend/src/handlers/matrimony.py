@@ -131,6 +131,14 @@ def _guess_parents(d: dict, pid: str) -> list[str]:
     return out
 
 
+def in_matrimony_family(d: dict, pid: str) -> bool:
+    """The person qualifies for matrimony, or is the parent of someone who does: a login linked to them opens it."""
+    if eligible(d["people"].get(pid) or {}):
+        return True
+    by_hand = _set_parents()
+    return any(pid in parents_of(d, p["id"], by_hand) for p in d["people"].values() if eligible(p))
+
+
 def _manages(member: dict, p: dict) -> bool:
     """Only the person themselves or their own father or mother can put someone on matrimony."""
     if member.get("role") not in common.APPROVED_ROLES or not member.get("person_id") or not p:
