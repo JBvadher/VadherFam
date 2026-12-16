@@ -3,17 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, handleAuthError, isAdmin } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
-import { showPhone, telLink, waLink } from "@/lib/format";
+import { MARITAL, showPhone, telLink, waLink } from "@/lib/format";
 import { bi } from "@/lib/lang";
-import { Alert, Badge, Button, Card, Field, Heading, inputCls, Modal, Spinner, Title } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Modal, Spinner, Title } from "@/components/ui";
 import { Empty, HowItWorks, Intro } from "@/components/Guide";
+import { Details, ProfileCard, type CardT } from "@/components/MatrimonyCards";
 
-type CardT = {
-  id: string; first_name: string; gender: "M" | "F"; age: number | null; height_cm?: number; education?: string; work?: string;
-  city?: string; native?: { name_gu: string; name_en: string } | null; gotra?: string | null; status?: string;
-  about?: string; looking_for?: string; family_note?: string; siblings?: string; birth_time?: string; birth_place?: string;
-  income?: string; diet?: string;
-};
 type Interest = { profile: CardT; status: string; at: string; mine: string; contact?: { name?: string; phone?: string } };
 type Mine = CardT & {
   person_id: string; person_name: string; show_gotra: boolean; gotra_value?: string; contact_name?: string; contact_phone?: string; review_note?: string;
@@ -22,7 +17,7 @@ type Mine = CardT & {
 };
 type MineData = {
   visible: boolean; profiles: Mine[]; family: { id: string; name: string; gender: string; age: number | null; birth_date: string; self: boolean }[];
-  can_browse: boolean; reviewer: boolean; min_age: { M: number; F: number };
+  can_browse: boolean; reviewer: boolean; min_age: { M: number; F: number }; why_not?: string[];
 };
 type Viewed = CardT & { warnings: string[]; viewer_pid?: string; my_interest?: string; their_interest?: string; contact?: { name?: string; phone?: string }; watermark?: string };
 
@@ -38,6 +33,21 @@ const WARN: Record<string, string> = {
   same_household: "⚠ એક જ પરિવાર · Same family",
 };
 
+function whyText(code: string, min: { M: number; F: number }): string {
+  if (code === "not_linked") return "તમારું લોગિન હજી પરિવાર યાદીમાં તમારા નામ સાથે જોડાયેલું નથી. ‘મારું ખાતું’ ખોલો. · Your login isn't linked to your name in the family list yet. Open My account.";
+  if (code.startsWith("status_")) {
+    const st = code.slice(7);
+    const [g, e] = (MARITAL[st] ?? `${st} · ${st}`).split(" · ");
+    return `તમારી પ્રોફાઇલમાં લગ્ન સ્થિતિ "${g}" છે; આ વિભાગ અપરણિત લોકો માટે છે. · Your profile says "${e}"; this section is for unmarried people.`;
+  }
+  if (code === "no_gender") return "તમારી પ્રોફાઇલમાં પુરુષ / સ્ત્રી નોંધાયેલું નથી. · Your profile doesn't say male or female.";
+  if (code === "no_birth") return "તમારી પ્રોફાઇલમાં જન્મતારીખ કે જન્મવર્ષ નથી, તેથી ઉંમર ખબર નથી. · Your profile has no date or year of birth, so the site can't tell your age.";
+  if (code === "too_young_M") return `યુવકો માટે ઓછામાં ઓછી ${min.M} વર્ષની ઉંમર જોઈએ. · Men need to be at least ${min.M}.`;
+  if (code === "too_young_F") return `યુવતીઓ માટે ઓછામાં ઓછી ${min.F} વર્ષની ઉંમર જોઈએ. · Women need to be at least ${min.F}.`;
+  if (code === "no_child") return `તમારા કોઈ દીકરા (${min.M}+) કે દીકરી (${min.F}+) અપરણિત તરીકે તમારી સાથે જોડાયેલા નથી. · No unmarried son (${min.M}+) or daughter (${min.F}+) is linked to you as their parent.`;
+  return code;
+}
+
 export default function MatrimonyPage() {
   const { ok, member } = useRequireMember();
   const [d, setD] = useState<MineData | null>(null);
@@ -45,14 +55,12 @@ export default function MatrimonyPage() {
   const [editing, setEditing] = useState<{ id: string; name: string; self: boolean; start?: Mine } | null>(null);
   const [list, setList] = useState<CardT[] | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [queue, setQueue] = useState<(CardT & { person_id: string; person_name: string; contact_phone?: string; self_joined: boolean })[] | null>(null);
 
   const load = useCallback(() => {
     api<MineData>("/api/matrimony/mine")
       .then((r) => {
         setD(r);
         if (r.can_browse) api<{ profiles: CardT[] }>("/api/matrimony/browse").then((b) => setList(b.profiles)).catch(() => setList([]));
-        if (r.reviewer) api<{ profiles: typeof queue }>("/api/matrimony/queue").then((q) => setQueue(q.profiles)).catch(() => {});
       })
       .catch((e) => handleAuthError(e) || setErr(e.message));
   }, []);
@@ -67,7 +75,17 @@ export default function MatrimonyPage() {
       <div className="space-y-5">
         <Title gu="લગ્ન વિષયક" en="Matrimony" />
         <Card>
-          <p>{bi("આ વિભાગ ફક્ત અપરણિત યુવક (23+) કે યુવતી (21+) અને તેમના માતા-પિતા માટે છે. તમારી પ્રોફાઇલમાં જન્મતારીખ અને લગ્ન સ્થિતિ સાચી હોય તે તપાસો. · This section is only for an unmarried man (23+) or woman (21+) and their parents. Please check that the date of birth and marital status on the profile are right.")}</p>
+          <p>{bi(`આ વિભાગ ફક્ત અપરણિત યુવક (${d.min_age.M}+) કે યુવતી (${d.min_age.F}+) અને તેમના માતા-પિતા માટે છે, જેથી કોઈની વિગતો બીજા ન જુએ. · This section is only for an unmarried man (${d.min_age.M}+) or woman (${d.min_age.F}+) and their parents, so nobody else sees their details.`)}</p>
+        </Card>
+        <Card>
+          <Heading>{"તમને કેમ દેખાતું નથી · Why you can't see it"}</Heading>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {(d.why_not ?? []).map((w) => <li key={w}>{bi(whyText(w, d.min_age))}</li>)}
+          </ul>
+          <p className="mt-3 text-sm text-muted">{bi("કંઈ ખોટું લાગે તો પ્રોફાઇલમાં જન્મતારીખ, જાતિ અને લગ્ન સ્થિતિ સુધારો, કે એડમિનને જણાવો. માતા-પિતાનું નામ ખૂટતું હોય તો મેટ્રિમોની એડમિન તે જોડી શકે છે. · If something is wrong, fix the date of birth, gender or marital status on the profile, or tell an admin. If a parent link is missing, a matrimony admin can set it.")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton href={member.person_id ? `/edit/?id=${member.person_id}` : "/me/"} kind="outline">{bi("✎ મારી વિગતો તપાસો · Check my details")}</LinkButton>
+          </div>
         </Card>
       </div>
     );
@@ -112,15 +130,12 @@ export default function MatrimonyPage() {
         </section>
       )}
 
-      {d.reviewer && queue && (
-        <section className="space-y-3">
-          <Heading>{`તપાસવાના બાયોડેટા · Bio data to check (${queue.length})`}</Heading>
-          {queue.length === 0 && <p className="text-sm text-muted">{bi("હાલ કોઈ બાકી નથી. · Nothing waiting.")}</p>}
-          {queue.map((q) => <Review key={q.person_id} q={q} onDone={load} />)}
-        </section>
+      {d.reviewer && (
+        <Card>
+          <p className="text-sm">{bi("બાયોડેટા તપાસવા અને માતા-પિતા નક્કી કરવા એડમિન પેનલમાં જાઓ. · To check bio data and set parents, open the Admin panel.")}</p>
+          <div className="mt-2"><LinkButton href="/admin/#matrimony" kind="outline">{bi("એડમિન: લગ્ન વિષયક · Admin: Matrimony")}</LinkButton></div>
+        </Card>
       )}
-      {member.role === "superadmin" && <Reviewers />}
-      {d.reviewer && <Parents />}
 
       {editing && (
         <Modal title={`બાયોડેટા · Bio data: ${editing.name}`} onClose={() => setEditing(null)}>
@@ -135,34 +150,6 @@ export default function MatrimonyPage() {
       <HowItWorks page="matrimony" />
       {isAdmin(member) && !d.reviewer && <p className="text-xs text-muted">{bi("મેટ્રિમોની એડમિન સુપર એડમિન નક્કી કરે છે. · The super admin chooses the matrimony admins.")}</p>}
     </div>
-  );
-}
-
-function ProfileCard({ c }: { c: CardT }) {
-  return (
-    <Card className="h-full hover:border-maroon-500">
-      <div className="flex items-center justify-between">
-        <span className="font-serif text-lg font-semibold text-maroon-800">{c.first_name}</span>
-        <span className="text-sm">{c.age ? `${c.age} yrs` : ""}{c.height_cm ? ` · ${c.height_cm} cm` : ""}</span>
-      </div>
-      <div className="text-sm">{[c.education, c.work].filter(Boolean).join(" · ")}</div>
-      <div className="text-sm text-muted">{[c.city, c.native ? bi(`${c.native.name_gu} · ${c.native.name_en}`) : null, c.gotra].filter(Boolean).map((x, i) => <span key={i}>{i ? " · " : ""}{x}</span>)}</div>
-    </Card>
-  );
-}
-
-function Details({ c }: { c: CardT }) {
-  const rows: [string, string | undefined][] = [
-    ["વિશે · About", c.about], ["શું શોધે છે · Looking for", c.looking_for], ["પરિવાર · Family", c.family_note],
-    ["ભાઈ-બહેન · Brothers and sisters", c.siblings], ["જન્મ સમય અને સ્થળ · Birth time and place", [c.birth_time, c.birth_place].filter(Boolean).join(", ")],
-    ["આવક · Income", c.income], ["આહાર · Diet", c.diet],
-  ];
-  return (
-    <dl className="space-y-1 text-sm">
-      {rows.filter(([, v]) => v).map(([k, v]) => (
-        <div key={k}><dt className="inline font-semibold">{bi(k)}: </dt><dd className="inline">{v}</dd></div>
-      ))}
-    </dl>
   );
 }
 
@@ -338,98 +325,3 @@ function View({ id, onChanged }: { id: string; onChanged: () => void }) {
   );
 }
 
-function Review({ q, onDone }: { q: CardT & { person_id: string; person_name: string; contact_phone?: string; self_joined: boolean }; onDone: () => void }) {
-  const [note, setNote] = useState("");
-  const [err, setErr] = useState("");
-  const decide = (decision: string) =>
-    api("/api/matrimony/review", { method: "POST", body: { person_id: q.person_id, decision, note } }).then(onDone).catch((e) => setErr(e.message));
-  return (
-    <Card>
-      <div className="font-semibold">{q.person_name} · {q.age}</div>
-      <ProfileCard c={q} />
-      <div className="mt-2"><Details c={q} /></div>
-      <p className="mt-1 text-xs text-muted">{q.self_joined ? bi("પોતે ઉમેર્યું · Added by themselves") : bi("માતા-પિતાએ ઉમેર્યું (સંમતિ સાથે) · Added by a parent (with consent)")} {q.contact_phone ? `· ${showPhone(q.contact_phone)}` : ""}</p>
-      <input className={`${inputCls} mt-2`} placeholder="શું તપાસ્યું (જરૂરી) · What you checked (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
-      {err && <Alert>{err}</Alert>}
-      <div className="mt-2 flex gap-2">
-        <Button disabled={!note.trim()} onClick={() => decide("approve")}>{bi("✓ મંજૂર · Approve")}</Button>
-        <Button kind="outline" disabled={!note.trim()} onClick={() => decide("reject")}>{bi("સુધારો માગો · Ask for changes")}</Button>
-      </div>
-    </Card>
-  );
-}
-
-function Reviewers() {
-  const [list, setList] = useState<{ phone: string; name?: string; gender?: string }[] | null>(null);
-  const [phone, setPhone] = useState("");
-  const [err, setErr] = useState("");
-  const load = useCallback(() => {
-    api<{ reviewers: { phone: string; name?: string; gender?: string }[] }>("/api/admin/matrimony-admins").then((r) => setList(r.reviewers)).catch((e) => setErr(e.message));
-  }, []);
-  useEffect(load, [load]);
-  const set = (p: string, on: boolean) =>
-    api("/api/admin/matrimony-admin", { method: "POST", body: { phone: p, on } }).then(() => { setPhone(""); load(); }).catch((e) => setErr(e.message));
-  return (
-    <Card>
-      <Heading>{"મેટ્રિમોની એડમિન · Matrimony admins"}</Heading>
-      <p className="mb-2 text-sm text-muted">{bi("2-3 વિશ્વાસુ લોકો, ઓછામાં ઓછી એક મહિલા. તમે હંમેશાં એડમિન છો. · 2-3 trusted people, at least one woman. You are always one.")}</p>
-      <ul className="mb-2 space-y-1 text-sm">
-        {list?.map((r) => (
-          <li key={r.phone} className="flex items-center justify-between">
-            <span>{r.name ?? showPhone(r.phone)}</span>
-            <button className="text-maroon-700 underline" onClick={() => set(r.phone, false)}>{bi("કાઢો · Remove")}</button>
-          </li>
-        ))}
-      </ul>
-      <div className="flex gap-2">
-        <input className={inputCls} inputMode="tel" placeholder="લોગિન મોબાઈલ · Login mobile" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <Button kind="outline" disabled={!phone.trim()} onClick={() => set(phone, true)}>{bi("ઉમેરો · Add")}</Button>
-      </div>
-      {err && <Alert>{err}</Alert>}
-    </Card>
-  );
-}
-
-type ParentRow = { id: string; no?: number; name: string; age: number | null; by_hand: boolean; parents: { id: string; no?: number; name: string }[] };
-
-/** Admins: who qualifies now, with the parents the site found. Parents it couldn't find can be set by number. */
-function Parents() {
-  const [rows, setRows] = useState<ParentRow[] | null>(null);
-  const [edit, setEdit] = useState<Record<string, string>>({});
-  const [err, setErr] = useState("");
-  const load = useCallback(() => {
-    api<{ people: ParentRow[] }>("/api/admin/matrimony-parents").then((r) => setRows(r.people)).catch((e) => setErr(e.message));
-  }, []);
-  useEffect(load, [load]);
-  const save = (id: string, nos: string[]) =>
-    api("/api/admin/matrimony-parents", { method: "POST", body: { person_id: id, parent_nos: nos } })
-      .then(() => { const e = { ...edit }; delete e[id]; setEdit(e); load(); })
-      .catch((e) => setErr(e.message));
-  return (
-    <Card>
-      <Heading>{"એડમિન: માતા-પિતા · Admin: parents"}</Heading>
-      <p className="mb-2 text-sm text-muted">{bi("માતા-પિતા જ આ વિભાગ જોઈ શકે છે. સાઇટને ન મળ્યા હોય તો બંનેના #નંબર લખો (પિતા, માતા); જે લખશો તે જૂની વિગતને બદલશે. · Only parents can open this section. If the site didn't find them, type both #numbers (father, mother); what you save replaces the old entry.")}</p>
-      {err && <Alert>{err}</Alert>}
-      {!rows ? <Spinner /> : (
-        <ul className="divide-y divide-gold-100 text-sm">
-          {rows.map((r) => (
-            <li key={r.id} className="space-y-1 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>#{r.no} {r.name} {r.age ? `· ${r.age}` : ""}</span>
-                <Badge tone={r.parents.length >= 2 ? "green" : r.parents.length ? "gold" : "maroon"}>
-                  {r.parents.length >= 2 ? "બંને મળ્યા · Both found" : r.parents.length ? "એક મળ્યા · One found" : "નથી મળ્યા · None found"}
-                </Badge>
-              </div>
-              <div className="text-muted">{r.parents.map((p) => `#${p.no} ${p.name}`).join(", ") || "—"} {r.by_hand && bi("(એડમિને નક્કી કર્યા) · (set by an admin)")}</div>
-              <div className="flex gap-2">
-                <input className={inputCls} placeholder="#12, #13" value={edit[r.id] ?? r.parents.map((p) => `#${p.no}`).join(", ")} onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />
-                <Button kind="outline" disabled={edit[r.id] === undefined || !edit[r.id].trim()} onClick={() => save(r.id, edit[r.id].split(/[,\s]+/).filter(Boolean))}>{bi("સાચવો · Save")}</Button>
-                {r.by_hand && <Button kind="ghost" onClick={() => save(r.id, [])}>{bi("અનુમાન પર પાછા · Back to the guess")}</Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}

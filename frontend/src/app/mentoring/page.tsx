@@ -50,7 +50,7 @@ function Mentoring() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <Title gu="માર્ગદર્શન" en="Mentoring" sub="Students ask; mentors accept and take responsibility." />
+        <Title gu="માર્ગદર્શન" en="Mentoring" sub="Anyone can ask, on any topic; mentors accept and take responsibility." />
         <div className="flex gap-2">
           <Link href="/registers/?kind=mentor" className="rounded-lg border border-maroon-700 px-4 py-2 text-sm font-semibold text-maroon-700 hover:bg-maroon-50">
             {bi("માર્ગદર્શકો · Mentor list")}
@@ -64,7 +64,7 @@ function Mentoring() {
       {!data && !err && <Spinner />}
       {data && asMentor.length > 0 && (
         <section className="space-y-3">
-          <Heading>{`હું માર્ગદર્શક છું · Students who asked me (${asMentor.length})`}</Heading>
+          <Heading>{`હું માર્ગદર્શક છું · People who asked me (${asMentor.length})`}</Heading>
           {asMentor.map((i) => <ItemCard key={i.id} i={i} promise={data.promise} onChanged={load} />)}
         </section>
       )}
@@ -141,7 +141,7 @@ function ItemCard({ i, promise, onChanged }: { i: Item; promise: string; onChang
         <div>
           <div className="font-semibold text-maroon-800">{i.topic}</div>
           <div className="text-sm">
-            {bi("વિદ્યાર્થી · Student")}: <NameText gu={i.student.name ?? ""} en={i.student.name_en} /> · {bi("માર્ગદર્શક · Mentor")}: <NameText gu={i.mentor.name ?? ""} en={i.mentor.name_en} />
+            {bi("પૂછનાર · Asked by")}: <NameText gu={i.student.name ?? ""} en={i.student.name_en} /> · {bi("માર્ગદર્શક · Mentor")}: <NameText gu={i.mentor.name ?? ""} en={i.mentor.name_en} />
           </div>
           <div className="text-xs text-muted">{new Date(i.created_at).toLocaleDateString("en-IN")}</div>
         </div>
@@ -153,14 +153,14 @@ function ItemCard({ i, promise, onChanged }: { i: Item; promise: string; onChang
         <div className="mt-3 space-y-2 rounded-lg bg-green-50 p-3">
           <p className="text-xs text-green-900">✓ {bi("માર્ગદર્શકે જવાબદારી લીધી છે · The mentor has taken responsibility")}: “{i.promise}”</p>
           {i.i_am_student && <Contact label="માર્ગદર્શક · Mentor" phone={i.mentor_contact} />}
-          {i.i_am_mentor && <Contact label="વિદ્યાર્થી / પરિવાર · Student or family" phone={i.student_contact} />}
+          {i.i_am_mentor && <Contact label="પૂછનાર / પરિવાર · The person asking or family" phone={i.student_contact} />}
         </div>
       )}
       {i.notes.length > 0 && (
         <ul className="mt-3 space-y-1 border-t border-gold-100 pt-2 text-sm">
           {i.notes.map((n, k) => (
             <li key={k}>
-              <span className="text-xs text-muted">{new Date(n.at).toLocaleDateString("en-IN")} · {n.by === "mentor" ? bi("માર્ગદર્શક · Mentor") : bi("વિદ્યાર્થી · Student")}</span>: {n.text}
+              <span className="text-xs text-muted">{new Date(n.at).toLocaleDateString("en-IN")} · {n.by === "mentor" ? bi("માર્ગદર્શક · Mentor") : bi("પૂછનાર · Asked by")}</span>: {n.text}
             </li>
           ))}
         </ul>
@@ -183,7 +183,7 @@ function ItemCard({ i, promise, onChanged }: { i: Item; promise: string; onChang
               {bi("ના પાડો · Decline")}
             </Button>
           </div>
-          <p className="text-xs text-muted">{bi("સ્વીકારશો તો તમારો નંબર વિદ્યાર્થીના પરિવારને દેખાશે. · If you accept, the student's family will see your number.")}</p>
+          <p className="text-xs text-muted">{bi("સ્વીકારશો તો તમારો નંબર પૂછનાર અને તેમના પરિવારને દેખાશે. · If you accept, the person asking and their family will see your number.")}</p>
         </div>
       )}
       {i.status === "pending" && i.i_am_student && !i.i_am_mentor && (
@@ -227,7 +227,7 @@ function AskForm({ family, onDone }: { family: { id: string; name: string }[]; o
   };
   return (
     <form onSubmit={send} className="space-y-3">
-      <Field label="વિદ્યાર્થી · Student">
+      <Field label="કોના માટે · Who needs guidance">
         <select className={inputCls} value={student} onChange={(e) => setStudent(e.target.value)}>
           {family.map((f) => (
             <option key={f.id} value={f.id}>{f.name}</option>

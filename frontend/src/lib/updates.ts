@@ -1,0 +1,55 @@
+/**
+ * "What's new": how the website is growing, newest first. Add an entry with every update that members will notice:
+ * what changed, and why. Every text is written "ગુજરાતી · English".
+ */
+export type Update = { date: string; title: string; items: string[]; why?: string };
+
+export const UPDATES: Update[] = [
+  {
+    date: "2026-12-16",
+    title: "શોધ, વંશવૃક્ષ અને ‘હું શું કરી શકું’ · Search, clan tree and ‘What I can do’",
+    why: "સભ્યોના સૂચન પરથી: બધું સહેલું શોધાય અને દરેક જાણે કે સમાજ માટે શું કરી શકાય. · From members' suggestions: so everything is easy to find, and everyone knows how they can help.",
+    items: [
+      "નવું ‘હું શું કરી શકું’ પાનું: નાની-મોટી દરેક રીત, કેવી રીતે અને કેમ. · New ‘What I can do’ page: every way to help, big or small, with how and why.",
+      "શોધમાં બધા વ્યવસાય બટન અને ઉંમર, ગામ, વતન, બ્લડ ગ્રુપ જેવા ફિલ્ટર. · Search has buttons for every kind of work, and filters for age, place, native village, blood group and more.",
+      "વંશવૃક્ષમાં ઝૂમ, અટકના બટન, અને કોઈ નામ દબાવી આખી શાખા જોવાની સુવિધા. · The clan tree has zoom, surname buttons, and opens any person's whole branch.",
+      "‘આપણા એડમિન’ યાદી અને એડમિન બનવાની વિનંતી. · ‘Our admins’ list, and a way to ask to become an admin.",
+      "પ્રોફાઇલમાં તમારો વ્યવસાય ઉમેરો. · Add your business on your own profile.",
+      "શોધી શકાય તેવા પ્રશ્નો અને નિયમો. · Searchable FAQ.",
+      "માર્ગદર્શન હવે ફક્ત વિદ્યાર્થીઓ માટે નહીં, કોઈ પણ વિષયમાં કોઈ પણ માટે. · Mentoring is now for anyone, on any topic, not only students.",
+      "લગ્ન વિષયક ન દેખાય તો તેનું કારણ બતાવે છે; મેટ્રિમોની એડમિનના સાધનો એડમિન પેનલમાં. · Matrimony now says why it isn't open to you; matrimony admin tools moved to the Admin panel.",
+    ],
+  },
+  {
+    date: "2026-12-16",
+    title: "વંશવૃક્ષ, માર્ગદર્શન અને લગ્ન વિષયક · Clan tree, mentoring and matrimony",
+    why: "આપણા મૂળ સાચવવા, યુવાનોને માર્ગ બતાવવા અને પરિવારોને જોડવા. · To keep our roots, guide our young people, and bring families together.",
+    items: [
+      "દરેક સભ્ય માટે વંશવૃક્ષ, દરેક વ્યક્તિનો કાયમી #નંબર. · A clan tree for every member, with a permanent #number for each person.",
+      "માર્ગદર્શન વિનંતી: માર્ગદર્શક વચન સાથે જવાબદારી લે છે. · Mentoring requests: the mentor accepts with a promise of responsibility.",
+      "લગ્ન વિષયક: અપરણિત યુવક (23+), યુવતી (21+) અને તેમના માતા-પિતા માટે, ગોપનીયતા સાથે. · Matrimony: for unmarried men (23+), women (21+) and their parents, with privacy first.",
+      "પ્રોફાઇલમાં દરેક વિગત બાજુમાં છુપાવવાનું બટન. · A hide button beside every detail on your profile.",
+      "દરેક પાને ટૂંકો પરિચય અને ‘આ પાનું કેવી રીતે કામ કરે છે’. · Every page has a short intro and ‘How this page works’.",
+    ],
+  },
+  {
+    date: "2026-12-16",
+    title: "નવું પ્રતીક અને એક ભાષા · New emblem, one language at a time",
+    items: [
+      "ઢાલ, તલવાર, સૂર્ય અને મુગટ સાથે નવું રાજપૂત પ્રતીક. · A new Rajput emblem with shield, swords, sun and crown.",
+      "ગુજરાતી કે અંગ્રેજી, એક સમયે એક જ ભાષા. · Gujarati or English, one language at a time.",
+      "મદદ, રક્તદાતા, સ્વયંસેવક, વડીલ સંભાળ, સમાચાર, કાર્યક્રમ, વ્યવસાય, નોકરી, શિષ્યવૃત્તિ, ગામ અને જન્મદિવસ. · Help, blood donors, volunteers, elder care, news, events, businesses, jobs, scholarships, villages and birthdays.",
+    ],
+  },
+  {
+    date: "2026-12-15",
+    title: "રાજપૂત નાડોદા પરિવાર · Rajput Nadoda Parivar",
+    why: "સદ્‌ભાવના, આનંદ અને એકબીજાને મદદ માટે આખા સમાજની એક ખાનગી નિર્દેશિકા. · One private directory for the whole community, for goodwill, happiness and helping each other.",
+    items: [
+      "છાપેલી પરિવાર પરિચય પુસ્તિકાના 67 પરિવાર અને 319 લોકો. · 67 families and 319 people from the printed family book.",
+      "નકશો: ગુજરાત, ભારત અને દુનિયા. · Map: Gujarat, India and the world.",
+      "પાસવર્ડથી લોગિન; દરેક નવું ખાતું એડમિન તપાસે છે. · Password login; an admin checks every new account.",
+      "દરેક પરિવાર પોતાની વિગતો બદલી શકે. · Every family can update its own details.",
+    ],
+  },
+];

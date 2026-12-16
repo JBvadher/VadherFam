@@ -1,0 +1,65 @@
+"""Search filters, the "Our admins" list, businesses on a profile, and why matrimony is closed (invented data only)."""
+from test_api import _approved, admin_token, api, call  # noqa: F401  (api is a fixture)
+
+
+def test_search_filters_work_alone_and_respect_hidden_details(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    tok = _approved(api_mod, sup, "919800000301", "T-02-01")
+    assert call(api_mod, "GET", "/api/search", token=tok, qs={})[0] == 400
+    women = call(api_mod, "GET", "/api/search", token=tok, qs={"gender": "F"})[1]["people"]
+    assert [p["id"] for p in women] == ["T-01-02"]
+    single = call(api_mod, "GET", "/api/search", token=tok, qs={"marital": "unmarried"})[1]["people"]
+    assert [p["id"] for p in single] == ["T-02-01"]
+    assert call(api_mod, "GET", "/api/search", token=tok, qs={"surname": "ચાવડા", "gender": "M"})[1]["people"][0]["id"] == "T-01-01"
+    assert call(api_mod, "GET", "/api/search", token=tok, qs={"age_min": "200"})[1]["people"] == []
+    assert call(api_mod, "GET", "/api/search", token=tok, qs={"age_min": "abc"})[0] == 400   # bad numbers are dropped
+
+
+def test_our_admins_never_shows_the_login_number(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    phone = "919800000302"
+    _approved(api_mod, sup, phone, "T-01-01")
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": phone, "role": "admin"}, token=sup)[0] == 200
+    member = _approved(api_mod, sup, "919800000303", "T-02-01")
+    st, out = call(api_mod, "GET", "/api/admins", token=member)
+    assert st == 200
+    row = next(a for a in out["admins"] if a["person_id"] == "T-01-01")
+    assert row["role"] == "admin" and "phone" not in row and phone[-10:] not in str(out)
+    assert all(a["role"] == "admin" for a in out["admins"])
+    assert call(api_mod, "GET", "/api/admins")[0] == 401
+
+
+def test_business_on_own_profile_only(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    me = _approved(api_mod, sup, "919800000304", "T-01-01")
+    other = _approved(api_mod, sup, "919800000305", "T-02-01")
+    biz = {"kind": "business", "sub": "shop", "title": "Test hardware", "contact": "9800000399"}
+    assert call(api_mod, "POST", "/api/board/post", {**biz, "owner_pid": "T-02-01"}, token=me)[0] == 403
+    assert call(api_mod, "POST", "/api/board/post", {**biz, "owner_pid": "T-01-02"}, token=me)[0] == 200   # own family
+    mine = call(api_mod, "GET", "/api/board", token=me, qs={"kind": "business", "person": "T-01-02"})[1]["items"]
+    assert len(mine) == 1 and mine[0]["owner_pid"] == "T-01-02" and mine[0]["status"] == "pending"
+    # others see it only after an admin approves it
+    assert call(api_mod, "GET", "/api/board", token=other, qs={"kind": "business", "person": "T-01-02"})[1]["items"] == []
+    assert call(api_mod, "GET", "/api/board", token=me, qs={"kind": "business", "person": "T-02-01"})[1]["items"] == []
+
+
+def test_matrimony_says_why_it_is_closed(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    married = _approved(api_mod, sup, "919800000306", "T-01-01")
+    out = call(api_mod, "GET", "/api/matrimony/mine", token=married)[1]
+    assert out["visible"] is False and "status_married" in out["why_not"] and "no_child" in out["why_not"]
+    unlinked = _approved(api_mod, sup, "919800000307")
+    assert call(api_mod, "GET", "/api/matrimony/mine", token=unlinked)[1]["why_not"] == ["not_linked"]
+
+
+def test_admin_request_goes_to_the_admin_inbox(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    tok = _approved(api_mod, sup, "919800000308", "T-02-01")
+    assert call(api_mod, "POST", "/api/feedback", {"kind": "admin_request", "text": "I can give two hours a week"}, token=tok)[0] == 200
+    items = call(api_mod, "GET", "/api/admin/feedback", token=sup)[1]["items"]
+    assert any(i["kind"] == "admin_request" for i in items)

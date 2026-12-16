@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
+import { api, go, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
 import { BusinessSuggestions, Greetings, PendingPosts, WaitingVolunteers } from "@/components/AdminCommunity";
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
@@ -12,18 +12,29 @@ import InviteButton from "@/components/InviteButton";
 import PhoneInput, { toE164 } from "@/components/PhoneInput";
 import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Spinner, Title } from "@/components/ui";
 import { HowItWorks, Intro } from "@/components/Guide";
+import MatrimonyAdmin from "@/components/MatrimonyAdmin";
 
 type Event = { at: string; phone: string; name?: string; action: string; target?: string; detail?: string };
 type Feedback = { id: string; at: string; kind: string; text: string; phone: string; person_id?: string | null; person_name?: string | null; status: string };
-type Tab = "requests" | "members" | "invite" | "inbox" | "activity" | "greetings" | "business";
+type Tab = "matrimony" | "requests" | "members" | "invite" | "inbox" | "activity" | "greetings" | "business";
 
 export default function AdminPage() {
-  const { ok, member: me } = useRequireMember(ADMIN_ROLES);
+  const { ok: approved, member: me } = useRequireMember();
+  const full = isAdmin(me);
+  const matAdmin = !!me && (me.role === "superadmin" || !!me.matrimony_admin);
+  const ok = approved && (full || matAdmin);
   const [tab, setTab] = useState<Tab>("requests");
+  useEffect(() => {
+    if (approved && !full && !matAdmin) go("/");
+    if (approved && !full && matAdmin) setTab("matrimony");
+  }, [approved, full, matAdmin]);
   const [posts, setPosts] = useState(0);
   const [vols, setVols] = useState(0);
   useEffect(() => {
-    const fromHash = () => window.location.hash === "#greetings" && setTab("greetings");
+    const fromHash = () => {
+      const h = window.location.hash.slice(1);
+      if (h === "greetings" || h === "matrimony") setTab(h);
+    };
     fromHash();
     window.addEventListener("hashchange", fromHash);
     return () => window.removeEventListener("hashchange", fromHash);
@@ -39,10 +50,18 @@ export default function AdminPage() {
     api<{ requests: HelpSummary[] }>("/api/help").then((r) => setHelp(r.requests.filter((x) => x.status === "pending"))).catch(handleAuthError);
   }, []);
   useEffect(() => {
-    if (ok) load();
-  }, [ok, load]);
+    if (ok && full) load();
+  }, [ok, full, load]);
 
-  if (!ok || !me || !members) return <Spinner />;
+  if (!ok || !me) return <Spinner />;
+  if (!full)
+    return (
+      <div className="space-y-5">
+        <Title gu="લગ્ન વિષયક એડમિન" en="Matrimony admin" sub="Check bio data and set parents. Only matrimony admins see this." />
+        <MatrimonyAdmin superAdmin={false} />
+      </div>
+    );
+  if (!members) return <Spinner />;
 
   async function setRole(phone: string, role: Role) {
     setMsg("");
@@ -71,6 +90,7 @@ export default function AdminPage() {
     ["business", "વ્યવસાય · Businesses"],
     ["activity", "Activity"],
   ];
+  if (matAdmin) tabs.splice(4, 0, ["matrimony", "લગ્ન વિષયક · Matrimony"]);
   async function done(id: string) {
     await api("/api/admin/feedback/done", { body: { id } }).catch((e) => setMsg(e.message));
     load();
@@ -158,7 +178,7 @@ export default function AdminPage() {
               return (
                 <li key={f.id} className={`rounded-lg border p-3 text-sm ${f.status === "open" ? "border-gold-300 bg-white" : "border-stone-200 bg-stone-50 text-muted"}`}>
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-                    <Badge tone={f.kind === "report" ? "maroon" : "gold"}>{f.kind}</Badge>
+                    <Badge tone={f.kind === "report" ? "maroon" : f.kind === "admin_request" ? "green" : "gold"}>{f.kind === "admin_request" ? "🛡 wants to be an admin" : f.kind}</Badge>
                     <span>{new Date(f.at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</span>
                     <span>
                       from <b>{who?.display_name || "—"}</b> {showPhone("+" + f.phone)}
@@ -189,6 +209,8 @@ export default function AdminPage() {
       {tab === "business" && <BusinessSuggestions />}
 
       {tab === "activity" && <Activity />}
+
+      {tab === "matrimony" && matAdmin && <MatrimonyAdmin superAdmin={me.role === "superadmin"} />}
       <HowItWorks page="admin" />
     </div>
   );

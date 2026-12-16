@@ -40,6 +40,20 @@ def _apply(base: dict, edit: dict | None) -> dict:
     return out
 
 
+def _fill_name_parts(p: dict) -> None:
+    """People added on the website type one full name ("surname own-name father's-name", the Gujarati order), so
+    they group under the right clan in the tree and search without anyone filling in the parts."""
+    words = (p.get("full_name") or "").split()
+    if not words:
+        return
+    if not p.get("surname"):
+        p["surname"] = words[0]
+    if not p.get("first_name") and len(words) >= 2:
+        p["first_name"] = words[1]
+    if not p.get("father_or_husband") and len(words) >= 3:
+        p["father_or_husband"] = words[2]
+
+
 def load(force: bool = False) -> dict:
     if not force and _cache["data"] and time.time() - _cache["at"] < CACHE_SECONDS:
         return _cache["data"]
@@ -82,6 +96,7 @@ def load(force: bool = False) -> dict:
         if p.get("removed"):
             continue
         p["geo"] = geos.get(f"PERSON#{pid}")
+        _fill_name_parts(p)
         p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
         data["people"][pid] = p
     nums = person_numbers(base_p)
@@ -311,7 +326,41 @@ def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None
     return any(n and digits in n for n in nums)
 
 
-def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None):
+FILTERS = ("gender", "age_min", "age_max", "marital", "blood", "work", "native", "edu")
+
+
+def _passes(p: dict, h: dict, f: dict) -> bool:
+    """The extra search filters. A detail someone hid never counts as a match, so hiding can't be worked around."""
+    if not f:
+        return True
+    hide = hidden_fields(p)
+    if f.get("gender") and ("gender" in hide or p.get("gender") != f["gender"]):
+        return False
+    if f.get("age_min") or f.get("age_max"):
+        if "birth_year" in hide or not p.get("birth_year"):
+            return False
+        a = common.now_utc().year - int(p["birth_year"])
+        if f.get("age_min") and a < int(f["age_min"]):
+            return False
+        if f.get("age_max") and a > int(f["age_max"]):
+            return False
+    if f.get("marital") and ("marital_status" in hide or (p.get("marital_status") or "").lower() != f["marital"]):
+        return False
+    if f.get("blood") and ("blood_group" in hide or p.get("blood_group") != f["blood"]):
+        return False
+    if f.get("work") and ("occupation_type" in hide or p.get("occupation_type") != f["work"]):
+        return False
+    if f.get("native") and h.get("native_place_id") != f["native"]:
+        return False
+    if f.get("edu"):
+        e = "" if "education" in hide else f"{p.get('education') or ''} {p.get('education_detail') or ''}".lower()
+        if f["edu"].lower() not in e:
+            return False
+    return True
+
+
+def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None,
+           filters: dict | None = None):
     # "#12" or a short number finds person number 12
     m = re.fullmatch(r"\s*#?\s*(\d{1,4})\s*", q or "")
     if m:
@@ -332,6 +381,8 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
         if place and h.get("residence_place_id") != place:
             continue
         if surname and p.get("surname") != surname:
+            continue
+        if not _passes(p, h, filters or {}):
             continue
         if digits:
             if not phone_matches(data, p, h, digits, viewer):
@@ -361,11 +412,15 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
 def route_search(event: dict, member: dict) -> dict:
     qs = common.query_of(event)
     q, place, surname = (qs.get(k, "")[:100] for k in ("q", "place", "surname"))
-    if not (q.strip() or place or surname):
+    filters = {k: str(qs.get(k, ""))[:40] for k in FILTERS if qs.get(k)}
+    for k in ("age_min", "age_max"):
+        if k in filters and not filters[k].isdigit():
+            filters.pop(k)
+    if not (q.strip() or place or surname or filters):
         return common.response(400, {"error": "Type something to search."})
     data = load()
-    people, term = search(data, q, place, surname, member)
-    common.audit(member["phone"], "search", q, place=place, surname=surname, results=len(people))
+    people, term = search(data, q, place, surname, member, filters)
+    common.audit(member["phone"], "search", q, place=place, surname=surname, results=len(people), **filters)
     t = {"label_en": term["label_en"], "label_gu": term["label_gu"]} if term else None
     return common.response(200, {"people": people, "term": t})
 
@@ -436,9 +491,39 @@ def place_counts(data: dict) -> list[dict]:
     return out
 
 
+def native_counts(data: dict) -> list[dict]:
+    """Native villages (vatan) with how many families come from each, for the search filter."""
+    n = defaultdict(int)
+    for h in data["households"].values():
+        if h.get("native_place_id"):
+            n[h["native_place_id"]] += 1
+    out = []
+    for pid in sorted(n, key=lambda k: -n[k]):
+        pl = data["places"].get(pid, {})
+        out.append({"id": pid, "name_gu": pl.get("name_gu", pid), "name_en": pl.get("name_en", pid), "households": n[pid]})
+    return out
+
+
+def term_counts(data: dict) -> list[dict]:
+    """Every profession word the search knows, with how many people match, for the quick buttons."""
+    out = []
+    texts = [work_text(p) for p in data["people"].values() if not p.get("is_deceased")]
+    for t in data["terms"]:
+        words = [t["code"], t["label_en"], t["label_gu"], *t.get("synonyms", [])]
+        c = sum(1 for tx in texts if any(_word_match(tx, w) for w in words))
+        out.append({"code": t["code"], "label_en": t["label_en"], "label_gu": t["label_gu"], "people": c})
+    out.sort(key=lambda t: -t["people"])
+    return out
+
+
 def route_places(event: dict, member: dict) -> dict:
     data = load()
     return common.response(200, {"points": map_points(data), "places": place_counts(data)})
+
+
+def _latin(text: str) -> str:
+    from .translit import to_latin
+    return to_latin(text)
 
 
 def route_overview(event: dict, member: dict) -> dict:
@@ -450,6 +535,9 @@ def route_overview(event: dict, member: dict) -> dict:
         "people": len(data["people"]),
         "places": place_counts(data),
         "surnames": surnames,
+        "surnames_en": {sn: _latin(sn) for sn in surnames},
+        "natives": native_counts(data),
+        "terms": term_counts(data),
         "me": person_out(data, me, member) if me else None,
     })
 

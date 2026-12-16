@@ -144,6 +144,29 @@ export function LangDom() {
       if (want !== now) n.nodeValue = want;
       wrote.set(n, want);
     };
+    // "{gu} · {en}" in JSX becomes three text nodes; hide the half that isn't wanted (and the dot).
+    const setText = (n: Text, v: string) => {
+      if (wrote.get(n) !== (n.nodeValue ?? "")) orig.set(n, n.nodeValue ?? "");
+      if (n.nodeValue !== v) n.nodeValue = v;
+      wrote.set(n, v);
+    };
+    const fixSplit = (sep: Text, lang: Lang) => {
+      const a = sep.previousSibling, b = sep.nextSibling;
+      if (!a || !b || a.nodeType !== Node.TEXT_NODE || b.nodeType !== Node.TEXT_NODE) return;
+      const s0 = orig.get(sep) ?? sep.nodeValue ?? "";
+      if (s0.trim() !== "·") return;
+      const ga = orig.get(a) ?? a.nodeValue ?? "", eb = orig.get(b) ?? b.nodeValue ?? "";
+      if (!GUJ.test(ga) || GUJ.test(eb) || !LATIN.test(eb)) return;
+      setText(sep, "");
+      setText(a as Text, lang === "gu" ? ga : "");
+      setText(b as Text, lang === "gu" ? "" : eb);
+    };
+    const fixSplits = (el: Element, lang: Lang) => {
+      if (el.tagName === "OPTION") return;
+      el.childNodes.forEach((n) => {
+        if (n.nodeType === Node.TEXT_NODE && (orig.get(n) ?? n.nodeValue ?? "").trim() === "·") fixSplit(n as Text, lang);
+      });
+    };
     // A dropdown option is often built from several text nodes ("{gu} · {en}"); its shown text is set
     // through the label attribute instead, so React's own text nodes are left alone.
     const fixOption = (o: HTMLOptionElement, lang: Lang) => {
@@ -175,10 +198,15 @@ export function LangDom() {
       if (el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.closest("[data-lang-keep]")) return;
       fixAttrs(el, lang);
       const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      const els: Element[] = [el];
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         if (n.nodeType === Node.TEXT_NODE) fixText(n as Text, lang);
-        else fixAttrs(n as Element, lang);
+        else {
+          fixAttrs(n as Element, lang);
+          els.push(n as Element);
+        }
       }
+      els.forEach((e) => fixSplits(e, lang));
     };
 
     walk(document.body, currentLang());
@@ -192,6 +220,7 @@ export function LangDom() {
         }
         if (m.type === "characterData") {
           fixText(m.target as Text, lang);
+          if ((m.target as Text).parentElement) fixSplits((m.target as Text).parentElement as Element, lang);
           const opt = (m.target as Text).parentElement;
           if (opt?.tagName === "OPTION") fixOption(opt as HTMLOptionElement, lang);
         }

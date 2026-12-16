@@ -39,6 +39,7 @@ export type Member = {
   approved_by?: string;
   person_name?: string | null;
   display_name?: string;
+  matrimony_admin?: boolean;
   suggestion?: { household_id: string; person_id?: string | null; how: string; person_name?: string | null; head_name?: string | null } | null;
 };
 
@@ -189,7 +190,7 @@ export type BoardKind = "news" | "event" | "business" | "job" | "scholarship";
 export type BoardItem = {
   id: string; kind: BoardKind; sub: string; title: string; body?: string; city?: string; place?: string; time?: string;
   date?: string; org?: string; trade?: string; how_to_apply?: string; link?: string; contact?: string;
-  status: "pending" | "approved" | "rejected" | "removed"; review_note?: string; created_at: string; by: string;
+  status: "pending" | "approved" | "rejected" | "removed"; review_note?: string; created_at: string; by: string; owner_pid?: string;
   mine: boolean; can_remove: boolean; rsvp?: { yes: number; maybe: number; no: number }; my_rsvp?: string | null;
 };
 export type Village = { place: PlaceRef; households: number; people: number; surnames: string[] };

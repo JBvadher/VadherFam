@@ -12,7 +12,7 @@ import { Empty, HowItWorks, Intro } from "@/components/Guide";
 const KINDS: Record<RegisterKind, { gu: string; en: string; sub: string; join: string; empty: string }> = {
   blood: { gu: "રક્તદાતા", en: "Blood donors", sub: "Members who have offered to give blood. Call them directly; please be kind and only call for real need.", join: "+ રક્તદાતા બનો · Offer to donate", empty: "No donors match yet." },
   volunteer: { gu: "સ્વયંસેવક", en: "Volunteers", sub: "People ready to help in an emergency: driving, hospital visits, paperwork and more. An admin calls each new volunteer; once approved, volunteers can also see the elder care list.", join: "+ સ્વયંસેવક બનો · Volunteer", empty: "No volunteers listed yet." },
-  mentor: { gu: "માર્ગદર્શન", en: "Student mentors", sub: "Members who will guide students on studies and careers. Students: call or WhatsApp them.", join: "+ માર્ગદર્શક બનો · Offer to mentor", empty: "No mentors listed yet." },
+  mentor: { gu: "માર્ગદર્શન", en: "Mentors", sub: "Members who will guide anyone, on studies, careers, business, farming, legal or government work, health and more. Call or WhatsApp them.", join: "+ માર્ગદર્શક બનો · Offer to mentor", empty: "No mentors listed yet." },
   elder: { gu: "વડીલ સંભાળ", en: "Elder care", sub: "Elders who would like a regular call or visit. Only volunteers and admins see this list.", join: "+ વડીલ ઉમેરો · Add an elder", empty: "No elders listed yet." },
 };
 
@@ -214,7 +214,7 @@ function JoinForm({ kind, start, data, onDone }: { kind: RegisterKind; start: Pa
         </Field>
       )}
       {kind === "mentor" && (
-        <Field label="વિષય / કારકિર્દી · Subjects or careers" hint="e.g. CA, NEET, engineering, government exams">
+        <Field label="વિષય · What you can guide on" hint="e.g. CA, NEET, starting a business, farming, property papers, government jobs">
           <input className={inputCls} value={v.subjects} onChange={set("subjects")} required />
         </Field>
       )}

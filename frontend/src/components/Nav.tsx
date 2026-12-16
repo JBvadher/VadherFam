@@ -24,9 +24,10 @@ export default function Nav() {
     ["/map/", "નકશો", "Map"],
     ["/tree/", "પરિવાર વૃક્ષ", "Clan tree"],
     ["/community/", "સમાજ", "Community"],
+    ["/do/", "હું શું કરી શકું", "What I can do"],
     [member?.person_id ? `/person/?id=${encodeURIComponent(member.person_id)}` : "/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
-  if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
+  if (isAdmin(member) || member?.matrimony_admin) links.push(["/admin/", "એડમિન", "Admin"]);
 
 
   return (

@@ -7,6 +7,7 @@ import { api, handleAuthError, type MapPoint, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, Spinner, Title } from "@/components/ui";
 import { HowItWorks, Intro } from "@/components/Guide";
+import { bi } from "@/lib/lang";
 
 const PeopleMap = dynamic(() => import("@/components/PeopleMap"), {
   ssr: false,
@@ -50,7 +51,7 @@ export default function MapPage() {
               <tr key={p.id} className="border-t border-gold-100">
                 <td className="py-2">
                   <Link href={`/search/?place=${p.id}`} className="text-maroon-800 hover:underline">
-                    {p.name_gu} · {p.name_en}
+                    {bi(`${p.name_gu} · ${p.name_en}`)}
                   </Link>
                 </td>
                 <td className="py-2 text-right font-semibold">{p.households}</td>

@@ -6,20 +6,9 @@ import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, inputCls, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
 import { bi, NameText, T } from "@/lib/lang";
-import { HowItWorks, Intro } from "@/components/Guide";
 
-const QUICK = [
-  ["CA", "સી.એ."],
-  ["Doctor", "ડોક્ટર"],
-  ["Engineer", "એન્જિનિયર"],
-  ["Teacher", "શિક્ષક"],
-  ["Lawyer", "વકીલ"],
-  ["Business", "વ્યવસાય"],
-  ["Borewell", "બોરવેલ"],
-  ["Farming", "ખેતી"],
-];
 
-type Overview = { households: number; people: number; places: Place[]; me: Person | null };
+type Overview = { households: number; people: number; places: Place[]; me: Person | null; terms?: { code: string; label_en: string; label_gu: string; people: number }[] };
 
 export default function Home() {
   const { ok, member } = useRequireMember();
@@ -38,7 +27,6 @@ export default function Home() {
         <p className="lang-en title-en font-serif text-gold-700">Rajput Nadoda Parivar</p>
         <p className="text-sm text-muted">{bi("સદ્‌ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
       </div>
-      <Intro page="home" />
 
       <Card>
         <form
@@ -48,15 +36,18 @@ export default function Home() {
           }}
           className="flex gap-2"
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય, મોબાઈલ… e.g. Mohanbhai, Anand, doctor, 98xxx" className={`${inputCls} py-3 text-lg`} />
-          <button className="rounded-lg bg-maroon-700 px-6 font-semibold text-white hover:bg-maroon-800">શોધો</button>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય, મોબાઈલ… દા.ત. મોહનભાઈ, આણંદ, ડૉક્ટર · Name, village, work, mobile… e.g. Mohanbhai, Anand, doctor, 98xxx" className={`${inputCls} py-3 text-lg`} />
+          <button className="rounded-lg bg-maroon-700 px-6 font-semibold text-white hover:bg-maroon-800">{bi("શોધો · Search")}</button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
-          {QUICK.map(([en, gu]) => (
-            <Link key={en} href={`/search/?q=${encodeURIComponent(en)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
-              {gu} · {en}
+          {(o.terms ?? []).filter((t) => t.people > 0).slice(0, 12).map((t) => (
+            <Link key={t.code} href={`/search/?q=${encodeURIComponent(t.label_en)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
+              {bi(`${t.label_gu} · ${t.label_en}`)} <span className="opacity-70">({t.people})</span>
             </Link>
           ))}
+          <Link href="/search/" className="rounded-full px-3 py-1 font-semibold text-maroon-700 underline">
+            {bi("બધા ફિલ્ટર · All filters")}
+          </Link>
         </div>
       </Card>
 
@@ -107,7 +98,6 @@ export default function Home() {
         </Card>
       </div>
       <Ornament />
-      <HowItWorks page="home" />
     </div>
   );
 }

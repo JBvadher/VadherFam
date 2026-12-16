@@ -151,3 +151,26 @@ def route_lookup(event: dict, admin: dict) -> dict:
         {"id": p["id"], "full_name": p["full_name"], "full_name_en": p.get("full_name_en"),
          "household_id": p["household_id"], "relation_en": p.get("relation_en"),
          "residence": (p["household"].get("residence") or {}).get("name_en")} for p in people[:20]]})
+
+
+def route_our_admins(event: dict, member: dict) -> dict:
+    """Every member can see who the admins are. Only a mobile the admin put on their own profile, and didn't hide,
+    is shown; never the login number."""
+    d = directory.load()
+    out = []
+    for m in _all_members():
+        if m.get("role") not in common.ADMIN_ROLES:
+            continue
+        p = d["people"].get(m.get("person_id") or "") or {}
+        h = d["households"].get(p.get("household_id", ""), {})
+        hide = directory.hidden_fields(p) if p else set()
+        mobile = p.get("mobile") if p and "mobile" not in hide and not h.get("hide_phones") else ""
+        place = directory.place_label(d, h.get("residence_place_id")) or {}
+        out.append({"name": p.get("full_name") or m.get("claimed_name") or "", "name_en": p.get("full_name_en"),
+                    "person_id": p.get("id"), "no": p.get("no"),
+                    "role": "admin",   # the super admin is listed as an admin like the others
+                    "city": "" if "city" in hide else (p.get("city") or place.get("name_en") or ""),
+                    "mobile": common.phone_digits(mobile) if mobile else "",
+                    "matrimony": bool(m.get("matrimony_admin")) or m.get("role") == "superadmin"})
+    out.sort(key=lambda a: a["name"])
+    return common.response(200, {"admins": out})
