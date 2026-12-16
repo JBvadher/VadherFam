@@ -38,6 +38,18 @@ function initialHousehold(h?: Household): Values {
   };
 }
 
+// which boxes belong to each privacy group (mirrors HIDE_GROUPS in backend/src/handlers/directory.py)
+const GROUP_FIELDS: Record<string, string[]> = {
+  contact: ["mobile", "whatsapp", "email"],
+  birth: ["birth_year", "birth_date", "anniversary_date"],
+  address: ["address_text", "city", "country"],
+  work: ["occupation", "occupation_type", "business_name", "business_details", "work_place"],
+  education: ["education", "education_detail"],
+  inlaws: ["inlaws_text"],
+  about: ["about"],
+};
+const HIDEABLE = new Set([...Object.values(GROUP_FIELDS).flat(), "blood_group", "marital_status", "father_or_husband", "gender", "full_name_en"]);
+
 export default function ProfileForm({
   person,
   household,
@@ -116,9 +128,37 @@ export default function ProfileForm({
     }
   }
 
-  const text = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
-    <Field label={label} hint={hint}>
-      <input value={String(v[k] ?? "")} onChange={set(k)} className={inputCls} {...props} />
+  // key details a person must fill in about themselves (admins and family filling for others are not forced)
+  const REQUIRED = new Set(thisIsMe ? ["full_name", "gender", "birth_date", "marital_status", "education", "occupation_type", "mobile", "city"] : ["full_name", "gender"]);
+  const groupOf = (k: string) => HIDE_OPTIONS.find(([g]) => GROUP_FIELDS[g]?.includes(k))?.[0];
+  /** The lock next to a box: hides just this detail from people outside the family. */
+  const lock = (k: string) => {
+    if (!HIDEABLE.has(k)) return null;
+    const g = groupOf(k);
+    const byGroup = !!g && hidden.has(g);
+    const on = byGroup || hidden.has(k);
+    return (
+      <button
+        type="button"
+        onClick={() => !byGroup && toggleHidden(k)}
+        title={on ? "Hidden from people outside the family" : "Visible to members"}
+        aria-pressed={on}
+        className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-normal ${on ? "bg-maroon-700 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"}`}
+      >
+        {on ? bi("🔒 છુપું · Hidden") : bi("🔓 દેખાય · Shown")}
+      </button>
+    );
+  };
+  const label = (k: string, l: string) => (
+    <span className="inline-flex flex-wrap items-center">
+      {bi(l)}
+      {REQUIRED.has(k) && <span className="ml-0.5 text-maroon-700">*</span>}
+      {lock(k)}
+    </span>
+  );
+  const text = (k: string, l: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, hint?: string) => (
+    <Field label={label(k, l)} hint={hint}>
+      <input value={String(v[k] ?? "")} onChange={set(k)} className={inputCls} required={REQUIRED.has(k)} {...props} />
     </Field>
   );
 
@@ -129,8 +169,8 @@ export default function ProfileForm({
         <div className="grid gap-4 sm:grid-cols-2">
           {text("full_name", "પૂરું નામ (ગુજરાતી) · Full name", { required: true, placeholder: "અટક નામ પિતાનું નામ" })}
           {text("full_name_en", "Name in English", { placeholder: "Vadher Rameshbhai Kanjibhai" })}
-          <Field label="જાતિ · Gender">
-            <select value={String(v.gender)} onChange={set("gender")} className={inputCls}>
+          <Field label={label("gender", "જાતિ · Gender")}>
+            <select value={String(v.gender)} onChange={set("gender")} className={inputCls} required={REQUIRED.has("gender")}>
               <option value="">—</option>
               <option value="M">પુરુષ · Male</option>
               <option value="F">સ્ત્રી · Female</option>
@@ -138,8 +178,8 @@ export default function ProfileForm({
           </Field>
           {text("birth_date", "જન્મ તારીખ · Date of birth", { type: "date" }, "Only you, your family and admins see the full date; others see the age.")}
           {text("anniversary_date", "લગ્નતિથિ · Wedding anniversary", { type: "date" }, "Optional. Used only for the community's greetings list.")}
-          <Field label="લગ્ન · Marital status">
-            <select value={String(v.marital_status)} onChange={set("marital_status")} className={inputCls}>
+          <Field label={label("marital_status", "લગ્ન · Marital status")}>
+            <select value={String(v.marital_status)} onChange={set("marital_status")} className={inputCls} required={REQUIRED.has("marital_status")}>
               <option value="">—</option>
               {Object.entries(MARITAL).map(([k, l]) => (
                 <option key={k} value={k}>
@@ -176,7 +216,7 @@ export default function ProfileForm({
               "Only for this person.",
             )}
           </div>
-          <Field label="બ્લડ ગ્રુપ · Blood group">
+          <Field label={label("blood_group", "બ્લડ ગ્રુપ · Blood group")}>
             <select value={String(v.blood_group)} onChange={set("blood_group")} className={inputCls}>
               {BLOOD.map((b) => (
                 <option key={b} value={b}>
@@ -196,8 +236,8 @@ export default function ProfileForm({
         <div className="grid gap-4 sm:grid-cols-2">
           {text("education", "અભ્યાસ · Education", { placeholder: "B.Com, MBBS, 12th…" })}
           {text("education_detail", "ક્યાંથી · College / school, year")}
-          <Field label="કામનો પ્રકાર · Type of work">
-            <select value={String(v.occupation_type)} onChange={set("occupation_type")} className={inputCls}>
+          <Field label={label("occupation_type", "કામનો પ્રકાર · Type of work")}>
+            <select value={String(v.occupation_type)} onChange={set("occupation_type")} className={inputCls} required={REQUIRED.has("occupation_type")}>
               <option value="">—</option>
               {Object.entries(WORK_TYPES).map(([k, l]) => (
                 <option key={k} value={k}>
@@ -210,7 +250,7 @@ export default function ProfileForm({
           {text("business_name", "ફર્મ / કંપની · Business or employer name")}
           {text("work_place", "ક્યાં · Work city / address")}
           <div className="sm:col-span-2">
-            <Field label="વિગત · What do you do? (products, services, speciality)">
+            <Field label={label("business_details", "વિગત · What do you do? (products, services, speciality)")}>
               <textarea value={String(v.business_details)} onChange={set("business_details")} rows={3} className={inputCls} />
             </Field>
           </div>
@@ -230,7 +270,7 @@ export default function ProfileForm({
           {text("city", "શહેર · City")}
           {text("country", "દેશ · Country", { placeholder: "India" })}
           <div className="sm:col-span-2">
-            <Field label="વિશે · About">
+            <Field label={label("about", "વિશે · About")}>
               <textarea value={String(v.about)} onChange={set("about")} rows={3} className={inputCls} />
             </Field>
           </div>

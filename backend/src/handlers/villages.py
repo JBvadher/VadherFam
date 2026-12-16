@@ -90,7 +90,7 @@ def _lists(d: dict, day: date) -> tuple[list[dict], list[dict]]:
     birth details are left out, because these lists are shown to everyone and shared."""
     birthdays, anniversaries = [], []
     for p in d["people"].values():
-        if p.get("is_deceased") or "birth" in directory.hidden_groups(p):
+        if p.get("is_deceased") or "birth_date" in directory.hidden_fields(p):
             continue
         row = {"id": p["id"], "name": p.get("full_name"), "name_en": p.get("full_name_en")}
         if _same_day(p.get("birth_date"), day):
@@ -110,7 +110,8 @@ def route_birthdays_today(event: dict, member: dict) -> dict:
     birthdays, anniversaries = _lists(d, day)
     for row in birthdays + anniversaries:
         p = d["people"].get(row["id"]) or {}
-        row["mobile"] = None if "contact" in directory.hidden_groups(p) else (p.get("whatsapp") or p.get("mobile") or None)
+        hide = directory.hidden_fields(p)
+        row["mobile"] = next((p[k] for k in ("whatsapp", "mobile") if p.get(k) and k not in hide), None)
     return common.response(200, {"date": day.isoformat(), "birthdays": birthdays, "anniversaries": anniversaries})
 
 

@@ -95,10 +95,14 @@ def route_list(event: dict, member: dict) -> dict:
                 continue
             h = d["households"].get(p.get("household_id", ""), {})
             place = directory.place_label(d, h.get("residence_place_id")) or {}
+            hide = directory.hidden_fields(p)
+            # never the login number: only a mobile the admin put on their own profile and didn't hide
+            own = p.get("mobile") if "mobile" not in hide and not h.get("hide_phones") else ""
+            where = "" if "city" in hide else (p.get("city") or place.get("name_en") or "")
             row = {"person_id": p["id"], "name": p.get("full_name"), "name_en": p.get("full_name_en"),
-                   "city": p.get("city") or place.get("name_en") or h.get("residence_text") or "",
+                   "city": where,
                    "skills": "એડમિન: સાઇટ અને સમાજના કોઈપણ કામમાં મદદ · Admin: help with anything on the site or in the community",
-                   "contact": m["phone"], "active": True, "approved": True, "admin": True,
+                   "contact": common.phone_digits(own) if own else "", "active": True, "approved": True, "admin": True,
                    "can_edit": directory.can_edit_person(member, p)}
             if city and city not in row["city"].lower():
                 continue

@@ -21,6 +21,7 @@ export default function PersonCard({ p }: { p: Person }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <Link href={`/person/?id=${encodeURIComponent(p.id)}`} className="font-serif text-lg font-semibold text-maroon-800 hover:underline">
+              {p.no ? <span className="mr-1 text-sm font-normal text-gold-700">#{p.no}</span> : null}
               <NameText gu={p.full_name} en={p.full_name_en} />
             </Link>
             {h?.residence && (

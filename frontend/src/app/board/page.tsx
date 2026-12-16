@@ -7,6 +7,7 @@ import { useRequireMember } from "@/lib/useMember";
 import { showPhone, telLink, waLink } from "@/lib/format";
 import { bi } from "@/lib/lang";
 import { Alert, Badge, Button, Card, Field, inputCls, Modal, Spinner, Title } from "@/components/ui";
+import { Empty, HowItWorks, Intro } from "@/components/Guide";
 
 const KINDS: Record<BoardKind, { gu: string; en: string; sub: string; post: string; empty: string }> = {
   news: { gu: "સમાચાર", en: "News and notices", sub: "Condolences, weddings, births and achievements from our families. An admin checks each post first.", post: "+ સમાચાર મૂકો · Post news", empty: "No news yet." },
@@ -56,6 +57,7 @@ function Board() {
         <Title gu={k.gu} en={k.en} sub={k.sub} />
         <Button onClick={() => setPosting(true)}>{k.post}</Button>
       </div>
+      <Intro page={kind} />
       {kind !== "news" && kind !== "event" && (
         <Card>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -67,7 +69,7 @@ function Board() {
       {notice && <Alert kind="ok">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
       {!items && !error && <Spinner />}
-      {items && items.length === 0 && <p className="text-center text-muted">{k.empty}</p>}
+      {items && items.length === 0 && <Empty page={kind} />}
       <ul className="space-y-3">
         {items &&
           items.map((p) => (
@@ -89,6 +91,7 @@ function Board() {
           />
         </Modal>
       )}
+      <HowItWorks page={kind} />
     </div>
   );
 }

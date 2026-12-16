@@ -53,6 +53,7 @@ export type Person = {
   id: string;
   household_id: string;
   member_no?: number;
+  no?: number;
   full_name: string;
   full_name_en?: string;
   surname?: string;

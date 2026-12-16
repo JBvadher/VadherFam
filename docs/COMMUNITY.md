@@ -56,3 +56,15 @@ for or shown (`HELP_SHOW_UPI=false`); gifts are still recorded and confirmed by 
 ## Not in this round
 
 Matrimony is left out for now and will be revisited.
+
+## Mentoring requests
+
+Students (or their family) can search anyone in the directory and send a mentoring request saying what they need
+help with. Only the person asked can answer, once they have a login. Accepting is a promise ("I will guide this
+student with care, keep our talks respectful and private, and tell their family or an admin if anything worries
+me"); after that both sides see each other's number, either side notes each talk, and either side closes it with a
+note. Declining needs a kind note. Admins see every open mentoring pair.
+
+## Matrimony
+
+See [MATRIMONY.md](MATRIMONY.md).

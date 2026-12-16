@@ -6,6 +6,7 @@ import { api, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import PersonCard from "@/components/PersonCard";
 import { Alert, Card, inputCls, Spinner } from "@/components/ui";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 type Overview = { places: Place[]; surnames: string[] };
 type Result = { people: Person[]; term: { label_en: string; label_gu: string } | null };
@@ -61,6 +62,7 @@ function Search() {
           <button className="rounded-lg bg-maroon-700 px-6 py-2.5 font-semibold text-white hover:bg-maroon-800">શોધો</button>
         </form>
       </Card>
+      <Intro page="search" />
 
       {error && <Alert>{error}</Alert>}
       {hasQuery && !result && !error && <Spinner />}
@@ -87,6 +89,7 @@ function Search() {
           </ul>
         </section>
       )}
+      <HowItWorks page="search" />
     </div>
   );
 }

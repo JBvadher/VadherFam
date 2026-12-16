@@ -7,6 +7,7 @@ import { useRequireMember } from "@/lib/useMember";
 import { showPhone, telLink, waLink } from "@/lib/format";
 import { bi, NameText } from "@/lib/lang";
 import { Alert, Badge, Button, Card, Field, inputCls, Modal, Spinner, Title } from "@/components/ui";
+import { Empty, HowItWorks, Intro } from "@/components/Guide";
 
 const KINDS: Record<RegisterKind, { gu: string; en: string; sub: string; join: string; empty: string }> = {
   blood: { gu: "રક્તદાતા", en: "Blood donors", sub: "Members who have offered to give blood. Call them directly; please be kind and only call for real need.", join: "+ રક્તદાતા બનો · Offer to donate", empty: "No donors match yet." },
@@ -44,6 +45,7 @@ function Registers() {
         <Title gu={k.gu} en={k.en} sub={k.sub} />
         {data && <Button onClick={() => setEditing({ active: true })}>{k.join}</Button>}
       </div>
+      <Intro page={kind} />
       <Card>
         <div className="grid gap-2 sm:grid-cols-3">
           <input className={inputCls} placeholder="શહેર / ગામ · City or village" value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} />
@@ -61,7 +63,7 @@ function Registers() {
       </Card>
       {error && <Alert>{error}</Alert>}
       {!data && !error && <Spinner />}
-      {data && data.items.length === 0 && <p className="text-center text-muted">{k.empty}</p>}
+      {data && data.items.length === 0 && <Empty page={kind} />}
       <ul className="grid gap-3 sm:grid-cols-2">
         {data && data.items.map((r) => (
           <li key={r.person_id}>
@@ -74,6 +76,7 @@ function Registers() {
           <JoinForm kind={kind} start={editing} data={data} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
+      <HowItWorks page={kind} />
     </div>
   );
 }

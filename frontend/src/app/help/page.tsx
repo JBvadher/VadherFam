@@ -7,6 +7,7 @@ import { useRequireMember } from "@/lib/useMember";
 import { bi } from "@/lib/lang";
 import HelpCard from "@/components/HelpCard";
 import { Card, Heading, LinkButton, Spinner, Title } from "@/components/ui";
+import { Empty, HowItWorks, Intro } from "@/components/Guide";
 
 export default function HelpPage() {
   const { ok, member } = useRequireMember();
@@ -23,9 +24,10 @@ export default function HelpPage() {
         <Title gu="મદદ" en="Help each other" sub="Requests checked and approved by two admins. You give straight to the family; this site never holds money." />
         <LinkButton href="/help/new/">+ મદદ માટે વિનંતી · Ask for help</LinkButton>
       </div>
+      <Intro page="help" />
       <Card>
         <Heading>ખુલ્લી વિનંતીઓ · Open requests</Heading>
-        {open.length === 0 ? <p className="text-sm text-muted">No open requests right now.</p> : <ul className="space-y-3">{open.map((r) => <HelpCard key={r.id} r={r} />)}</ul>}
+        {open.length === 0 ? <Empty page="help" /> : <ul className="space-y-3">{open.map((r) => <HelpCard key={r.id} r={r} />)}</ul>}
       </Card>
       {mine.length > 0 && (
         <Card>
@@ -43,6 +45,7 @@ export default function HelpPage() {
           {bi("સંપૂર્ણ હિસાબ · Full record of all help given")}
         </Link>
       </p>
+      <HowItWorks page="help" />
     </div>
   );
 }
