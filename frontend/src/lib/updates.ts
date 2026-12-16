@@ -7,6 +7,17 @@ export type Update = { date: string; title: string; items: string[]; why?: strin
 export const UPDATES: Update[] = [
   {
     date: "2026-12-16",
+    title: "સાચા સંબંધ, વંશવૃક્ષમાં · Right relations in the clan tree",
+    why: "છાપેલી યાદી સંબંધો માટે સાચી છે; બાકીની વિગતો પરિવાર પોતે સુધારી શકે. · The printed book is right about relations; families can correct everything else.",
+    items: [
+      "પુત્રવધૂ અને પૌત્રવધૂ હવે પતિની બાજુમાં દેખાય છે, સંતાન તરીકે નહીં. · Daughters-in-law and granddaughters-in-law now show beside their husband, not as children.",
+      "માતા કે પિતા યાદીમાં હોય તો તેઓ પરિવારના વડાની ઉપર દેખાય છે. · A listed mother or father now shows above the head of the family.",
+      "નામનો સ્પેલિંગ સુધારવાથી વંશવૃક્ષના જોડાણ તૂટતા નથી. · Fixing a name's spelling no longer breaks links in the clan tree.",
+      "સંબંધ છાપેલી યાદી પ્રમાણે રહે છે; બદલવા એડમિનને પૂછો. · Relations stay as in the printed book; ask an admin to change them.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     title: "શોધ, વંશવૃક્ષ અને ‘હું શું કરી શકું’ · Search, clan tree and ‘What I can do’",
     why: "સભ્યોના સૂચન પરથી: બધું સહેલું શોધાય અને દરેક જાણે કે સમાજ માટે શું કરી શકાય. · From members' suggestions: so everything is easy to find, and everyone knows how they can help.",
     items: [

@@ -50,6 +50,18 @@ def links() -> dict:
         kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
 
 
+def _rel(p: dict) -> str:
+    return (directory.link_value(p, "relation_en") or "").lower()
+
+
+def is_wife_rel(p: dict) -> bool:
+    """Wife, daughter-in-law, granddaughter-in-law, brother's wife...: married into the family."""
+    rel = _rel(p)
+    if directory.link_value(p, "gender") == "M":
+        return False
+    return rel in WIFE or "wife" in rel or rel.endswith("daughter-in-law")
+
+
 def household_tree(data: dict, hid: str) -> tuple[dict | None, dict]:
     members = directory.family_of(data, hid)
     if not members:
@@ -57,15 +69,29 @@ def household_tree(data: dict, hid: str) -> tuple[dict | None, dict]:
     nodes = {p["id"]: _node(p) for p in members}
     by_first = defaultdict(list)
     for p in members:
-        by_first[_key(p.get("first_name"))].append(p)
-    root = nodes[members[0]["id"]]
-    for p in members[1:]:
+        by_first[_key(directory.link_value(p, "first_name"))].append(p)
+    # the head's own father or mother, when listed, stands above the head
+    father = next((p for p in members[1:] if _rel(p) == "father"), None)
+    mother = next((p for p in members[1:] if _rel(p) == "mother"), None)
+    top = father or mother or members[0]
+    root = nodes[top["id"]]
+    for p in members:
+        if p is top:
+            continue
         n = nodes[p["id"]]
-        is_wife = (p.get("relation_en") or "").lower() in WIFE or (p.get("gender") == "F" and (p.get("relation_en") or "").lower().endswith("wife"))
+        if p is members[0]:
+            root["children"].append(n)
+            continue
+        if p is mother and father:
+            root["spouses"].append(n)
+            continue
+        wife = is_wife_rel(p)
         # the member whose own name is this person's father's / husband's name (never themselves)
-        cands = [c for c in by_first.get(_key(p.get("father_or_husband")), []) if c["id"] != p["id"]]
-        parent = nodes[cands[0]["id"]] if cands else root
-        (parent["spouses"] if is_wife else parent["children"]).append(n)
+        cands = [c for c in by_first.get(_key(directory.link_value(p, "father_or_husband")), []) if c["id"] != p["id"]]
+        if wife:
+            cands = [c for c in cands if directory.link_value(c, "gender") != "F"] or cands
+        parent = nodes[cands[0]["id"]] if cands else nodes[members[0]["id"]]
+        (parent["spouses"] if wife else parent["children"]).append(n)
     return root, nodes
 
 
@@ -81,7 +107,7 @@ def build(data: dict, made: dict | None = None) -> list[dict]:
         root["household_id"] = hid
         root["residence"] = (directory.place_label(data, h.get("residence_place_id")) or {}).get("name_en")
         trees[hid] = root
-        meta[hid] = (head.get("surname") or "", h.get("native_place_id") or "", _key(head.get("father_or_husband")))
+        meta[hid] = (head.get("surname") or "", h.get("native_place_id") or "", _key(directory.link_value(head, "father_or_husband")))
         for pid, n in nodes.items():
             all_nodes[pid] = (n, hid)
     placed = set()
@@ -101,8 +127,8 @@ def build(data: dict, made: dict | None = None) -> list[dict]:
     index = defaultdict(list)
     for pid, (n, hid) in all_nodes.items():
         p = data["people"][pid]
-        if p.get("gender") != "F":
-            index[(meta[hid][0], meta[hid][1], _key(p.get("first_name")))].append((n, hid))
+        if directory.link_value(p, "gender") != "F" and not is_wife_rel(p):
+            index[(meta[hid][0], meta[hid][1], _key(directory.link_value(p, "first_name")))].append((n, hid))
     for hid, (surname, native, father) in meta.items():
         if not father or hid in made:
             continue

@@ -78,3 +78,22 @@ def test_english_surname_joins_the_gujarati_clan(api):
     assert p["surname"] == "વાઢેર"
     clans = call(api_mod, "GET", "/api/overview", token=tok)[1]["surnames"]
     assert "Vadher" not in clans
+
+
+def test_relations_follow_the_printed_book(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    tok = _approved(api_mod, sup, "919800000310", "T-01-01")
+    # members can't change relations of printed people; admins can
+    bad = {"person_id": "T-01-02", "person": {"relation_en": "Daughter"}}
+    assert call(api_mod, "POST", "/api/person/save", bad, token=tok)[0] == 403
+    same = {"person_id": "T-01-02", "person": {"relation_en": "Wife", "about": "Teacher"}}
+    assert call(api_mod, "POST", "/api/person/save", same, token=tok)[0] == 200
+    # a spelling fix to the head's name doesn't move his wife out of his place in the tree
+    fix = {"person_id": "T-01-01", "person": {"first_name": "કમાલભાઈ", "full_name": "ચાવડા કમાલભાઈ નારણભાઈ"}}
+    assert call(api_mod, "POST", "/api/person/save", fix, token=tok)[0] == 200
+    from handlers import directory, tree
+    directory._cache.update(at=0, data=None)
+    root, _ = tree.household_tree(directory.load(), "T-01")
+    assert root["id"] == "T-01-01" and [s["id"] for s in root["spouses"]] == ["T-01-02"]
+    assert call(api_mod, "POST", "/api/person/save", bad, token=sup)[0] == 200
