@@ -124,6 +124,9 @@ def load(force: bool = False) -> dict:
             continue
         if base.get("source") != "web":   # the printed book decides who is related to whom, not later spelling fixes
             p["_link"] = {k: base.get(k) for k in LINK_FIELDS if base.get(k)}
+            if p.get("relation_by_admin"):   # an admin corrected the relation: use it
+                for k in ("father_or_husband", "relation_en"):
+                    p["_link"].pop(k, None)
         p["geo"] = geos.get(f"PERSON#{pid}")
         _fill_name_parts(p)
         p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
