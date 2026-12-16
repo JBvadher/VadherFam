@@ -97,7 +97,7 @@ export const RELATIONS: [string, string][] = [
 export const HIDE_OPTIONS: [import("./api").HideGroup, string][] = [
   ["contact", "મોબાઈલ અને ઇમેઇલ · Mobile and email"],
   ["birth", "જન્મ તારીખ / ઉંમર · Birth date and age"],
-  ["address", "પોતાનું સરનામું · Own address"],
+  ["address", "પોતાનું પૂરું સરનામું · Own full address"],
   ["work", "કામ / ધંધો · Work and business"],
   ["education", "અભ્યાસ · Education"],
   ["inlaws", "સાસરું / મોસાળ · In-laws"],

@@ -7,6 +7,17 @@ export type Update = { date: string; title: string; items: string[]; why?: strin
 export const UPDATES: Update[] = [
   {
     date: "2026-12-16",
+    title: "વધુ ગોપનીયતા અને નવું પ્રતીક-ચિહ્ન · More privacy, and the emblem as the site icon",
+    why: "દરેક પરિવારની સલામતી પહેલાં. · Every family's safety comes first.",
+    items: [
+      "શહેર, રાજ્ય અને વતન બધાને દેખાય છે; ઘરનું પૂરું સરનામું પરિવાર પસંદ કરે તો જ. · City, state and native village show to everyone; the full home address only if the family chooses.",
+      "નકશા પર ઘર નહીં, ગામ કે શહેર દેખાય છે, સિવાય કે પરિવાર સરનામું બતાવે. · The map shows the town or village, not the house, unless the family shows its address.",
+      "20 વર્ષથી નાના સભ્યોના નંબર ફક્ત પરિવાર અને એડમિન જુએ છે. · Numbers of members under 20 are seen only by their family and admins.",
+      "બ્રાઉઝર ટેબમાં હવે આપણું પ્રતીક દેખાય છે. · The browser tab now shows our emblem.",
+    ],
+  },
+  {
+    date: "2026-12-16",
     title: "સાચા સંબંધ, વંશવૃક્ષમાં · Right relations in the clan tree",
     why: "છાપેલી યાદી સંબંધો માટે સાચી છે; બાકીની વિગતો પરિવાર પોતે સુધારી શકે. · The printed book is right about relations; families can correct everything else.",
     items: [

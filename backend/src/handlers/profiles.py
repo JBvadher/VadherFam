@@ -25,10 +25,10 @@ CHOICES = {
     "occupation_type": {"job", "business", "farming", "profession", "student", "homemaker", "retired", "other"},
     "blood_group": {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"},
 }
-BOOLS = {"is_deceased", "hide_contact"}
+BOOLS = {"is_deceased", "hide_contact", "show_address", "show_contact"}
 PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year", "hidden"}
 HOUSEHOLD_LIMITS = {"residence_text": 300, "city": 80, "note": 400, "pin_label": 120}
-HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng", "hide_phones"}
+HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng", "hide_phones", "show_address"}
 RELATION_FIELDS = ("father_or_husband", "relation_to_head", "relation_en")
 ADMIN_ONLY_HOUSEHOLD = {"lat", "lng", "pin_label", "native_place_id"}
 
@@ -98,7 +98,7 @@ def clean_household(fields: dict, is_admin: bool) -> dict:
     for k, v in (fields or {}).items():
         if k not in HOUSEHOLD_EDITABLE or (k in ADMIN_ONLY_HOUSEHOLD and not is_admin):
             continue
-        if k == "hide_phones":
+        if k in ("hide_phones", "show_address"):
             out[k] = bool(v) or ""
         elif k == "phones":
             nums = [_text(x, 20) for x in (v or []) if str(x or "").strip()][:6]

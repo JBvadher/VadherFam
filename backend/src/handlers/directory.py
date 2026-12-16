@@ -185,7 +185,10 @@ def search_text(p: dict, h: dict, data: dict) -> str:
     native = place_label(data, h.get("native_place_id"))
     parts = [name, name_en, loose_key(name_en), p.get("education"), p.get("education_detail"), p.get("occupation"),
              p.get("occupation_type"), p.get("business_name"), p.get("business_details"), p.get("work_place"),
-             p.get("address_text"), p.get("city"), h.get("residence_text"), to_latin(h.get("residence_text") or ""),
+             p.get("address_text"), p.get("city"),
+             h.get("residence_text") if h.get("show_address") else "",
+             to_latin(h.get("residence_text") or "") if h.get("show_address") else "",
+             *[x for pl in [place_label(data, h.get("residence_place_id"))] if pl for x in (pl["name_gu"], pl["name_en"])],
              h.get("city"), p.get("relation_to_head"), p.get("relation_en"),
              native and native["name_gu"], native and native["name_en"]]
     return " ".join(str(x) for x in parts if x).lower()
@@ -214,13 +217,13 @@ PERSON_FIELDS = ("id", "no", "household_id", "member_no", "full_name", "full_nam
                  "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
                  "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
                  "email", "blood_group", "about", "address_text", "city", "country", "source", "inlaws_text")
-PRIVATE_FIELDS = ("birth_date", "anniversary_date", "hide_contact", "hidden")
+PRIVATE_FIELDS = ("birth_date", "anniversary_date", "hide_contact", "hidden", "show_address", "show_contact")
 CONTACT_FIELDS = ("mobile", "whatsapp", "email")
 # what each "hide" choice removes for people outside the family (admins and the family still see it)
 HIDE_GROUPS = {
     "contact": CONTACT_FIELDS,
     "birth": ("birth_year", "birth_date", "anniversary_date"),
-    "address": ("address_text", "city", "country"),
+    "address": ("address_text",),   # city, state and country always show; only the full address can be hidden
     "work": ("occupation", "occupation_type", "occupation_from_list", "business_name", "business_details", "work_place"),
     "education": ("education", "education_detail"),
     "inlaws": ("inlaws_text",),
@@ -240,9 +243,33 @@ HIDEABLE_FIELDS = {f for fs in HIDE_GROUPS.values() for f in fs} | {"blood_group
                                                                     "gender", "full_name_en"}
 
 
+MINOR_AGE = 20
+
+
+def _age(p: dict) -> int | None:
+    y = str(p.get("birth_date") or "")[:4] or p.get("birth_year")
+    try:
+        return common.now_utc().year - int(y)
+    except (TypeError, ValueError):
+        return None
+
+
 def hidden_fields(p: dict) -> set[str]:
+    """What other members don't see. Hidden unless the family chooses to show it: the full address, and the
+    numbers of anyone under 20 (or whose age isn't known). Decided by age each time, so it ends at 20."""
     one_by_one = {x for x in (p.get("hidden") or []) if x in HIDEABLE_FIELDS}
-    return {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())} | one_by_one
+    out = {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())} | one_by_one
+    if not p.get("show_address"):
+        out.add("address_text")
+    a = _age(p)
+    if (a is None or a < MINOR_AGE) and not p.get("show_contact"):
+        out |= set(CONTACT_FIELDS)
+    return out
+
+
+def address_visible(h: dict, viewer: dict | None) -> bool:
+    """A family's full home address shows only to the family and admins, unless the family chooses to show it."""
+    return bool(h.get("show_address")) or (bool(viewer) and can_edit_household(viewer, h.get("id")))
 
 
 def own_inlaws(p: dict, h: dict) -> str | None:
@@ -262,17 +289,21 @@ def family_phones(data: dict, h: dict, viewer: dict | None) -> list[str]:
 
 def place_label(data: dict, pid: str | None) -> dict | None:
     p = data["places"].get(pid or "")
-    return {"id": p["id"], "name_gu": p["name_gu"], "name_en": p["name_en"]} if p else None
+    return {"id": p["id"], "name_gu": p["name_gu"], "name_en": p["name_en"],
+            "district": p.get("district"), "state": p.get("state")} if p else None
 
 
-def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
-    """Best known map position: own address > household pin set by hand > household address > place pin."""
+def location(data: dict, h: dict, p: dict | None = None, exact: bool | None = None) -> dict | None:
+    """Best known map position: own address > household pin set by hand > household address > place pin.
+    A family's exact spot is used only when its address may be seen; otherwise the town or village pin."""
+    if exact is None:
+        exact = bool(h.get("show_address"))
     if p and p.get("geo") and p.get("address_text") and "address_text" not in hidden_fields(p):
         g = p["geo"]
         return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
-    if h.get("lat") not in (None, "") and h.get("lng") not in (None, ""):
+    if exact and h.get("lat") not in (None, "") and h.get("lng") not in (None, ""):
         return {"lat": float(h["lat"]), "lng": float(h["lng"]), "precision": "pin", "label": h.get("pin_label")}
-    if h.get("geo"):
+    if exact and h.get("geo"):
         g = h["geo"]
         return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
     for pid in (h.get("residence_place_id"), h.get("native_place_id")):
@@ -286,13 +317,14 @@ def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
 def household_out(data: dict, h: dict, viewer: dict | None = None) -> dict:
     return {
         "id": h.get("id"), "source": h.get("source"),
-        "residence_text": h.get("residence_text"), "city": h.get("city"),
+        "residence_text": h.get("residence_text") if address_visible(h, viewer) else None, "city": h.get("city"),
         "note": h.get("note"),
+        "show_address": bool(h.get("show_address")) if viewer and can_edit_household(viewer, h.get("id")) else None,
         "residence": place_label(data, h.get("residence_place_id")),
         "native": place_label(data, h.get("native_place_id")),
         "phones": family_phones(data, h, viewer),
         "hide_phones": bool(h.get("hide_phones")) if viewer and can_edit_household(viewer, h.get("id")) else None,
-        "location": location(data, h),
+        "location": location(data, h, exact=address_visible(h, viewer)),
         "can_edit": bool(viewer) and can_edit_household(viewer, h.get("id")),
     }
 
@@ -311,7 +343,7 @@ def person_out(data: dict, p: dict, viewer: dict | None = None) -> dict:
     out["can_edit"] = editable
     out["household"] = {
         "id": h.get("id"),
-        "residence_text": h.get("residence_text"),
+        "residence_text": h.get("residence_text") if address_visible(h, viewer) else None,
         "residence": place_label(data, h.get("residence_place_id")),
         "phones": family_phones(data, h, viewer),
     }

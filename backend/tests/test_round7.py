@@ -111,3 +111,32 @@ def test_admin_spelling_fix_on_both_sides_keeps_the_link(api):
     directory._cache.update(at=0, data=None)
     root, _ = tree.household_tree(directory.load(), "T-01")
     assert [s["id"] for s in root["spouses"]] == ["T-01-02"]
+
+
+def test_full_address_and_young_numbers_hidden_by_default(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    fam = _approved(api_mod, sup, "919800000311", "T-01-01")
+    other = _approved(api_mod, sup, "919800000312", "T-02-01")
+    young = {"full_name": "ચાવડા નાનુભાઈ કમલભાઈ", "relation_en": "Son", "gender": "M", "birth_year": common_year() - 15,
+             "mobile": "9800000377", "address_text": "Room 4, Test Hostel", "city": "Testnagar"}
+    st, out = call(api_mod, "POST", "/api/person/save", {"household_id": "T-01", "person": young}, token=fam)
+    assert st == 200
+    kid = out["person"]["id"]
+    seen = call(api_mod, "GET", "/api/person", qs={"id": kid}, token=other)[1]
+    assert seen["person"]["mobile"] is None and seen["person"]["address_text"] is None
+    assert seen["person"]["city"] == "Testnagar"                       # the city always shows
+    assert seen["household"]["residence_text"] is None and seen["household"]["native"]
+    mine = call(api_mod, "GET", "/api/person", qs={"id": kid}, token=fam)[1]
+    assert mine["person"]["mobile"] and mine["household"]["residence_text"]   # the family sees everything
+    assert call(api_mod, "GET", "/api/search", qs={"q": "Test Hostel"}, token=other)[1]["people"] == []
+    # the family can choose to show them
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": kid, "person": {"show_contact": True, "show_address": True},
+                                                       "household": {"show_address": True}}, token=fam)[0] == 200
+    seen = call(api_mod, "GET", "/api/person", qs={"id": kid}, token=other)[1]
+    assert seen["person"]["mobile"] and seen["person"]["address_text"] and seen["household"]["residence_text"]
+
+
+def common_year():
+    from handlers import common
+    return common.now_utc().year

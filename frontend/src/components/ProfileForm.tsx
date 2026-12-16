@@ -20,6 +20,8 @@ function initial(p?: Person): Values {
   ] as const;
   for (const k of keys) v[k] = p?.[k] != null ? String(p[k]) : "";
   v.is_deceased = !!p?.is_deceased;
+  v.show_address = !!p?.show_address;
+  v.show_contact = !!p?.show_contact;
   // what to hide from people outside the family; the old "hide contact" switch is now the "contact" choice
   const hidden = new Set<HideGroup>(p?.hidden ?? []);
   if (p?.hide_contact) hidden.add("contact");
@@ -33,6 +35,7 @@ function initialHousehold(h?: Household): Values {
     city: h?.city ?? "",
     phones: (h?.phones ?? []).join(", "),
     hide_phones: !!h?.hide_phones,
+    show_address: !!h?.show_address,
     lat: h?.location?.precision === "pin" ? String(h.location.lat) : "",
     lng: h?.location?.precision === "pin" ? String(h.location.lng) : "",
   };
@@ -42,7 +45,7 @@ function initialHousehold(h?: Household): Values {
 const GROUP_FIELDS: Record<string, string[]> = {
   contact: ["mobile", "whatsapp", "email"],
   birth: ["birth_year", "birth_date", "anniversary_date"],
-  address: ["address_text", "city", "country"],
+  address: ["address_text"],
   work: ["occupation", "occupation_type", "business_name", "business_details", "work_place"],
   education: ["education", "education_detail"],
   inlaws: ["inlaws_text"],
@@ -72,6 +75,8 @@ export default function ProfileForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const editHousehold = newHousehold || household?.can_edit;
+  const by = Number(String(v.birth_date || "").slice(0, 4) || v.birth_year || 0);
+  const young = !by || new Date().getFullYear() - by < 20;
   // relations come from the printed family book; only admins change them there
   const relLocked = !isAdmin && !!person && person.source !== "web";
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -266,8 +271,18 @@ export default function ProfileForm({
           {text("whatsapp", "WhatsApp (if different)", { inputMode: "tel" })}
           {text("email", "ઇમેઇલ · Email", { type: "email" })}
           <div />
+          {young && (
+            <label className="flex items-start gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" className="mt-1" checked={!!v.show_contact} onChange={set("show_contact")} />
+              <span>{bi("20 વર્ષથી નાના (કે ઉંમર ખબર ન હોય) તેમનો નંબર ફક્ત પરિવાર અને એડમિન જુએ છે. બધાને બતાવવો હોય તો અહીં ટિક કરો. · Numbers of anyone under 20 (or whose age isn't known) are seen only by the family and admins. Tick to show it to all members.")}</span>
+            </label>
+          )}
           <div className="sm:col-span-2">
             {text("address_text", "પોતાનું સરનામું · Own address (only if you live away from the family)", { placeholder: "e.g. studying or working in another city" })}
+            <label className="mt-1 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={!!v.show_address} onChange={set("show_address")} />
+              <span>{bi("પૂરું સરનામું બધા સભ્યોને બતાવો (નહીં તો ફક્ત શહેર દેખાય છે) · Show the full address to all members (otherwise only the city shows)")}</span>
+            </label>
           </div>
           {text("city", "શહેર · City")}
           {text("country", "દેશ · Country", { placeholder: "India" })}
@@ -309,6 +324,10 @@ export default function ProfileForm({
             <Field label="ઘરના ફોન · Family phone numbers" hint="Separate with commas.">
               <input value={String(hv.phones)} onChange={setH("phones")} className={inputCls} />
             </Field>
+            <label className="flex items-start gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" className="mt-1" checked={!!hv.show_address} onChange={setH("show_address")} />
+              <span>{bi("ઘરનું પૂરું સરનામું બધા સભ્યોને બતાવો. નહીં તો બીજાને ફક્ત શહેર/ગામ અને વતન દેખાય છે, અને નકશા પર ઘર નહીં પણ ગામ દેખાય છે. · Show the full home address to all members. Otherwise others see only the city or village and native place, and the map shows the town, not the house.")}</span>
+            </label>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
               <input type="checkbox" checked={!!hv.hide_phones} onChange={setH("hide_phones")} /> 🔒{" "}
               {bi("ઘરના ફોન છુપાવો · Hide the family numbers from people outside the family")}
