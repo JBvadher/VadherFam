@@ -113,8 +113,9 @@ function Stat({ n, gu, en }: { n?: number; gu: string; en: string }) {
   return (
     <div className="rounded-2xl border border-gold-300/60 bg-paper p-4 shadow-sm">
       <div className="font-serif text-3xl font-bold text-maroon-700">{n ?? "…"}</div>
-      <div className="text-sm font-semibold">{gu}</div>
-      <div className="text-xs uppercase tracking-wider text-muted">{en}</div>
+      <div className="text-sm font-semibold">
+        <T gu={gu} en={en} />
+      </div>
     </div>
   );
 }

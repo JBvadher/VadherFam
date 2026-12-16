@@ -182,7 +182,7 @@ export type RegisterKind = "blood" | "volunteer" | "mentor" | "elder";
 export type RegisterItem = {
   person_id: string; name?: string; name_en?: string; city?: string; note?: string; skills?: string; subjects?: string;
   needs?: string; blood_group?: string; last_donated?: string; contact_name?: string; contact?: string; active: boolean;
-  can_edit: boolean; checkins?: { at: string; by: string; note: string }[];
+  can_edit: boolean; approved?: boolean; checkins?: { at: string; by: string; note: string }[];
 };
 export type BoardKind = "news" | "event" | "business" | "job" | "scholarship";
 export type BoardItem = {

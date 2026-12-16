@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LANG_KEY } from "./langKey";
+import { GU, GU_API } from "./gu";
 
 /**
  * Gujarati or English, one at a time. The choice is a data-lang attribute on <html>, set before the page
@@ -32,7 +33,12 @@ export function splitBi(s: string): [string, string] | null {
 /** The half of a bilingual string for this language; other text is returned as is. */
 export function pick(s: string, lang: Lang): string {
   const parts = splitBi(s);
-  if (!parts) return s;
+  if (!parts) {
+    if (lang !== "gu") return s;
+    const key = s.trim();
+    const gu = GU[key] ?? GU_API[key];
+    return gu ? s.replace(key, gu) : s;
+  }
   const lead = s.match(/^\s*/)?.[0] ?? "";
   // a trailing count such as " (52 / 248)" belongs to both languages
   const count = parts[1].match(/\s*\([\d\s/,.]+\)\s*$/)?.[0] ?? "";

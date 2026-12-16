@@ -57,6 +57,8 @@ ADMINS = {
     ("POST", "/api/admin/help/review"): helpreq.route_review,
     ("POST", "/api/admin/help/close"): helpreq.route_close,
     ("GET", "/api/admin/board"): board.route_pending,
+    ("GET", "/api/admin/volunteers"): registers.route_volunteers_waiting,
+    ("POST", "/api/admin/volunteers/approve"): registers.route_approve_volunteer,
     ("POST", "/api/admin/board/review"): board.route_review,
     ("POST", "/api/admin/village"): villages.route_save,
     ("GET", "/api/admin/birthdays"): villages.route_birthdays,
