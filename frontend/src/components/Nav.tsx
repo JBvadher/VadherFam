@@ -22,11 +22,12 @@ export default function Nav() {
     ["/", "મુખ્ય", "Home"],
     ["/search/", "શોધો", "Search"],
     ["/map/", "નકશો", "Map"],
+    ["/tree/", "પરિવાર વૃક્ષ", "Clan tree"],
     ["/community/", "સમાજ", "Community"],
     [member?.person_id ? `/person/?id=${encodeURIComponent(member.person_id)}` : "/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
   if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
-  if (member?.role === "superadmin") links.push(["/tree/", "પરિવાર વૃક્ષ", "Clan tree"]);
+
 
   return (
     <header className="sticky top-0 z-[1000] border-b-2 border-gold-500 bg-maroon-800 text-white shadow-md">

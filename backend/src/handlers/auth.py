@@ -133,7 +133,7 @@ def settle_role(m: dict) -> dict:
 
 def public_member(m: dict) -> dict:
     return {k: m.get(k) for k in ("phone", "role", "household_id", "person_id", "claimed_name", "join_note",
-                                  "listed_household", "created_at", "approved_by")}
+                                  "listed_household", "created_at", "approved_by", "matrimony_admin")}
 
 
 # --- sessions ----------------------------------------------------------------------------

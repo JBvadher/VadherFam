@@ -6,6 +6,7 @@ import { api, handleAuthError, type Village } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { NameText } from "@/lib/lang";
 import { Alert, Spinner, Title } from "@/components/ui";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 export default function VillagesPage() {
   const { ok } = useRequireMember();
@@ -19,6 +20,7 @@ export default function VillagesPage() {
   return (
     <div className="space-y-5">
       <Title gu="ગામ" en="Villages" sub="Our native villages (વતન): the families from each, its temple and history." />
+      <Intro page="villages" />
       <ul className="grid gap-3 sm:grid-cols-2">
         {list.map((v) => (
           <li key={v.place.id}>
@@ -34,6 +36,7 @@ export default function VillagesPage() {
           </li>
         ))}
       </ul>
+      <HowItWorks page="villages" />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useRequireMember } from "@/lib/useMember";
 import { waLink } from "@/lib/format";
 import { bi, NameText } from "@/lib/lang";
 import { Alert, Card, Heading, inputCls, Spinner, Title } from "@/components/ui";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 type Row = { id: string; name: string; name_en?: string; mobile?: string | null };
 type Day = { date: string; birthdays: (Row & { age: number })[]; anniversaries: (Row & { years: number })[] };
@@ -32,6 +33,7 @@ export default function BirthdaysPage() {
         <Title gu="જન્મદિવસ" en="Birthdays" sub="Wish each other on birthdays and wedding anniversaries. Add your own dates under Edit on your profile to be included." />
         <input type="date" className={`${inputCls} w-auto`} value={date || d?.date || ""} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
       </div>
+      <Intro page="birthdays" />
       {err && <Alert>{err}</Alert>}
       {!d && !err && <Spinner />}
       {d && (
@@ -72,6 +74,7 @@ export default function BirthdaysPage() {
           </Card>
         </>
       )}
+      <HowItWorks page="birthdays" />
     </div>
   );
 }

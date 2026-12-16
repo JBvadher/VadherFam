@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, handleAuthError, type MapPoint, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, Spinner, Title } from "@/components/ui";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 const PeopleMap = dynamic(() => import("@/components/PeopleMap"), {
   ssr: false,
@@ -32,6 +33,7 @@ export default function MapPage() {
         en="Where the family lives"
         sub={`${hh} households · ${people} people. Each circle shows households (top) and people (below). Hover for the place; zoom out for Gujarat, India and the world.`}
       />
+      <Intro page="map" />
       <PeopleMap points={d.points} />
       <Card>
         <Heading>ગામ / શહેર પ્રમાણે · By town or village</Heading>
@@ -58,6 +60,7 @@ export default function MapPage() {
           </tbody>
         </table>
       </Card>
+      <HowItWorks page="map" />
     </div>
   );
 }

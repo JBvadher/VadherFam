@@ -1,7 +1,7 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import (admin, auth, board, common, community, directory, helpreq, invites, passwords, profiles, registers, tree,
+from . import (admin, auth, board, common, community, directory, helpreq, invites, matrimony, mentoring, passwords, profiles, registers, tree,
                villages)
 
 PUBLIC = {
@@ -42,8 +42,23 @@ MEMBERS = {
     ("POST", "/api/board/remove"): board.route_remove,
     ("POST", "/api/board/rsvp"): board.route_rsvp,
     ("GET", "/api/villages"): villages.route_list,
+    ("GET", "/api/tree"): tree.route_tree,
+    ("POST", "/api/tree/request"): tree.route_request,
     ("GET", "/api/birthdays"): villages.route_birthdays_today,
     ("GET", "/api/village"): villages.route_one,
+    ("GET", "/api/mentoring"): mentoring.route_list,
+    ("POST", "/api/mentoring/request"): mentoring.route_request,
+    ("POST", "/api/mentoring/answer"): mentoring.route_answer,
+    ("POST", "/api/mentoring/note"): mentoring.route_note,
+    ("POST", "/api/mentoring/close"): mentoring.route_close,
+    ("GET", "/api/matrimony/mine"): matrimony.route_mine,
+    ("POST", "/api/matrimony/save"): matrimony.route_save,
+    ("POST", "/api/matrimony/hide"): matrimony.route_hide,
+    ("GET", "/api/matrimony/browse"): matrimony.route_browse,
+    ("GET", "/api/matrimony/view"): matrimony.route_view,
+    ("POST", "/api/matrimony/interest"): matrimony.route_interest,
+    ("GET", "/api/matrimony/queue"): matrimony.route_queue,
+    ("POST", "/api/matrimony/review"): matrimony.route_review,
 }
 ADMINS = {
     ("GET", "/api/admin/members"): admin.route_members,
@@ -55,6 +70,9 @@ ADMINS = {
     ("GET", "/api/admin/feedback"): community.route_list,
     ("POST", "/api/admin/feedback/done"): community.route_close,
     ("GET", "/api/admin/tree"): tree.route_tree,
+    ("POST", "/api/admin/tree/link"): tree.route_link,
+    ("GET", "/api/admin/tree/requests"): tree.route_requests,
+    ("POST", "/api/admin/tree/answer"): tree.route_answer,
     ("POST", "/api/admin/help/review"): helpreq.route_review,
     ("POST", "/api/admin/help/close"): helpreq.route_close,
     ("GET", "/api/admin/board"): board.route_pending,
@@ -65,6 +83,8 @@ ADMINS = {
     ("POST", "/api/admin/board/review"): board.route_review,
     ("POST", "/api/admin/village"): villages.route_save,
     ("GET", "/api/admin/birthdays"): villages.route_birthdays,
+    ("POST", "/api/admin/matrimony-admin"): matrimony.route_set_reviewer,
+    ("GET", "/api/admin/matrimony-admins"): matrimony.route_reviewers,
 }
 
 

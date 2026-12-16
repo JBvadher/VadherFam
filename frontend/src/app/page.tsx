@@ -6,6 +6,7 @@ import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, inputCls, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
 import { bi, NameText, T } from "@/lib/lang";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 const QUICK = [
   ["CA", "સી.એ."],
@@ -37,6 +38,7 @@ export default function Home() {
         <p className="lang-en title-en font-serif text-gold-700">Rajput Nadoda Parivar</p>
         <p className="text-sm text-muted">{bi("સદ્‌ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
       </div>
+      <Intro page="home" />
 
       <Card>
         <form
@@ -105,6 +107,7 @@ export default function Home() {
         </Card>
       </div>
       <Ornament />
+      <HowItWorks page="home" />
     </div>
   );
 }

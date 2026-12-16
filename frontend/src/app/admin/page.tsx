@@ -11,6 +11,7 @@ import PersonPicker from "@/components/PersonPicker";
 import InviteButton from "@/components/InviteButton";
 import PhoneInput, { toE164 } from "@/components/PhoneInput";
 import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Spinner, Title } from "@/components/ui";
+import { HowItWorks, Intro } from "@/components/Guide";
 
 type Event = { at: string; phone: string; name?: string; action: string; target?: string; detail?: string };
 type Feedback = { id: string; at: string; kind: string; text: string; phone: string; person_id?: string | null; person_name?: string | null; status: string };
@@ -85,6 +86,7 @@ export default function AdminPage() {
         )}
         <LinkButton href="/edit/?new=1" kind="gold">+ Add a new family</LinkButton>
       </div>
+      <Intro page="admin" />
       <div className="flex flex-wrap gap-1 rounded-lg bg-gold-100 p-1 text-sm font-semibold">
         {tabs.map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-md px-3 py-2 ${tab === t ? "bg-white text-maroon-800 shadow" : "text-gold-700"}`}>
@@ -187,6 +189,7 @@ export default function AdminPage() {
       {tab === "business" && <BusinessSuggestions />}
 
       {tab === "activity" && <Activity />}
+      <HowItWorks page="admin" />
     </div>
   );
 }

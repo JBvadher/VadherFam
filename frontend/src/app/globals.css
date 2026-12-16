@@ -55,3 +55,63 @@ html[data-lang="en"] .title-en {
   font-weight: 700;
   color: var(--color-maroon-800);
 }
+
+/* Clan tree (app/tree): a top-down family tree with connecting lines */
+.ftree ul {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-top: 18px;
+}
+.ftree li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 6px 0;
+  list-style: none;
+}
+.ftree li::before,
+.ftree li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 18px;
+  border-top: 2px solid var(--color-gold-300);
+}
+.ftree li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid var(--color-gold-300);
+}
+.ftree li:only-child::before,
+.ftree li:only-child::after {
+  display: none;
+}
+.ftree li:only-child {
+  padding-top: 0;
+}
+.ftree li:first-child::before,
+.ftree li:last-child::after {
+  border: 0 none;
+}
+.ftree li:last-child::before {
+  border-right: 2px solid var(--color-gold-300);
+  border-radius: 0 6px 0 0;
+}
+.ftree li:first-child::after {
+  border-radius: 6px 0 0 0;
+}
+.ftree ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 18px;
+  border-left: 2px solid var(--color-gold-300);
+}
+.ftree > ul {
+  padding-top: 0;
+}

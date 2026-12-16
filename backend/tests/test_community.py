@@ -118,6 +118,7 @@ def test_admins_are_volunteers_birthdays_for_all_businesses_from_list(api):
     tok_usr = _approved(api_mod, sup, usr, "T-01-01")
     vols = call(api_mod, "GET", "/api/registers", qs={"kind": "volunteer"}, token=tok_usr)[1]["items"]
     assert [v["person_id"] for v in vols] == ["T-02-01"] and vols[0]["admin"] and vols[0]["approved"]
+    assert vols[0]["contact"] == ""   # never the admin's login number unless they put a mobile on their profile
     # members see today's birthdays without the admin page; hidden birth details stay out
     assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"birth_date": "1970-04-20", "mobile": "9800000142"}}, token=tok_usr)[0] == 200
     b = call(api_mod, "GET", "/api/birthdays", qs={"date": "2026-04-20"}, token=tok_usr)[1]
@@ -140,3 +141,50 @@ def test_help_request_without_upi(api):
     st, out = call(api_mod, "POST", "/api/help/raise", body, token=usr)
     assert st == 200
     assert call(api_mod, "GET", "/api/help/one", qs={"id": out["id"]}, token=usr)[1]["request"]["upi_id"] is None
+
+
+def test_hide_one_detail_at_a_time(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    fam = _approved(api_mod, sup, "919800000161", "T-01-01")
+    other = _approved(api_mod, sup, "919800000162", "T-02-01")
+    me = {"mobile": "9800000161", "email": "test@example.test", "blood_group": "A+", "hidden": ["mobile", "blood_group"]}
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": me}, token=fam)[0] == 200
+    seen = call(api_mod, "GET", "/api/person", qs={"id": "T-01-01"}, token=other)[1]["person"]
+    assert seen["mobile"] is None and seen["blood_group"] is None and seen["email"] == "test@example.test"
+    assert call(api_mod, "GET", "/api/person", qs={"id": "T-01-01"}, token=fam)[1]["person"]["mobile"] == "9800000161"
+    # a hidden number can't be found by searching for it
+    assert call(api_mod, "GET", "/api/search", qs={"q": "9800000161"}, token=other)[1]["people"] == []
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"hidden": ["nonsense"]}}, token=fam)[0] == 400
+
+
+def _families(out):
+    return {f["household_id"]: f for g in out["tree"] for v in g["villages"] for f in v["families"]}
+
+
+def test_numbers_and_tree_links_and_requests(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000171", "T-01-01")
+    # every person has a short number; searching "#n" finds them
+    p = call(api_mod, "GET", "/api/person", qs={"id": "T-02-01"}, token=usr)[1]["person"]
+    assert isinstance(p["no"], int)
+    found = call(api_mod, "GET", "/api/search", qs={"q": f"#{p['no']}"}, token=usr)[1]["people"]
+    assert [x["id"] for x in found] == ["T-02-01"]
+    # an admin links family T-02 under person T-01-01 (by number), then undoes it
+    no_head = call(api_mod, "GET", "/api/person", qs={"id": "T-01-01"}, token=usr)[1]["person"]["no"]
+    assert call(api_mod, "POST", "/api/admin/tree/link", {"household_id": "T-02", "parent_no": no_head}, token=usr)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/tree/link", {"household_id": "T-02", "parent_no": no_head}, token=sup)[0] == 200
+    fams = _families(call(api_mod, "GET", "/api/tree", token=usr)[1])
+    assert "T-02" not in fams and fams["T-01"]["branches"][0]["household_id"] == "T-02"
+    assert fams["T-01"]["branches"][0]["link"] == "admin"
+    # no loops: T-01 can't go under someone in T-02 now that T-02 sits under T-01
+    assert call(api_mod, "POST", "/api/admin/tree/link", {"household_id": "T-01", "parent_pid": "T-02-01"}, token=sup)[0] == 400
+    assert call(api_mod, "POST", "/api/admin/tree/link", {"household_id": "T-02", "undo": True}, token=sup)[0] == 200
+    assert "T-02" in _families(call(api_mod, "GET", "/api/tree", token=usr)[1])
+    # a member asks for a link; an admin approves it and it is applied
+    assert call(api_mod, "POST", "/api/tree/request", {"text": "Our family comes from Kamalbhai", "household_id": "T-02", "parent_pid": "T-01-01"}, token=usr)[0] == 200
+    req = call(api_mod, "GET", "/api/admin/tree/requests", token=sup)[1]["items"][0]
+    assert req["status"] == "open" and req["parent_pid"] == "T-01-01"
+    assert call(api_mod, "POST", "/api/admin/tree/answer", {"id": req["id"], "decision": "approve"}, token=sup)[0] == 200
+    assert "T-02" not in _families(call(api_mod, "GET", "/api/tree", token=usr)[1])

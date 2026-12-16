@@ -16,6 +16,8 @@ import re
 import time
 from collections import defaultdict
 
+from boto3.dynamodb.conditions import Key
+
 from . import common
 from .translit import loose_key, to_latin
 
@@ -81,8 +83,35 @@ def load(force: bool = False) -> dict:
         p["geo"] = geos.get(f"PERSON#{pid}")
         p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
         data["people"][pid] = p
+    nums = person_numbers(base_p)
+    for pid, p in data["people"].items():
+        p["no"] = nums.get(pid)
+    data["by_no"] = {p["no"]: pid for pid, p in data["people"].items() if p.get("no")}
     _cache.update(at=time.time(), data=data)
     return data
+
+
+def person_numbers(base_p: dict) -> dict:
+    """Every person gets a short number (1, 2, 3 …) that never changes or gets reused, so admins can find
+    and link people quickly. Printed people are numbered first, in list order; people added later follow."""
+    t = common.app_table()
+    have, kw = {}, {"KeyConditionExpression": Key("pk").eq("pnum")}
+    while True:
+        r = t.query(**kw)
+        have.update({it["sk"]: int(it["no"]) for it in r.get("Items", [])})
+        if "LastEvaluatedKey" not in r:
+            break
+        kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+    missing = sorted((pid for pid in base_p if pid not in have), key=lambda pid: (base_p[pid].get("source") == "web", pid))
+    nxt = max(have.values(), default=0) + 1
+    for pid in missing:
+        try:
+            t.put_item(Item={"pk": "pnum", "sk": pid, "no": nxt}, ConditionExpression="attribute_not_exists(pk)")
+            have[pid] = nxt
+            nxt += 1
+        except Exception:  # noqa: BLE001  (another request numbered it first)
+            pass
+    return have
 
 
 def search_text(p: dict, h: dict, data: dict) -> str:
@@ -117,7 +146,7 @@ def can_edit_person(member: dict, p: dict) -> bool:
 
 # --- shaping -------------------------------------------------------------------------------------
 
-PERSON_FIELDS = ("id", "household_id", "member_no", "full_name", "full_name_en", "surname", "first_name",
+PERSON_FIELDS = ("id", "no", "household_id", "member_no", "full_name", "full_name_en", "surname", "first_name",
                  "father_or_husband", "relation_to_head", "relation_en", "gender", "birth_year", "education",
                  "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
                  "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
@@ -143,8 +172,14 @@ def hidden_groups(p: dict) -> set[str]:
     return groups
 
 
+# single details a family can hide one by one (the lock next to each box on the edit form)
+HIDEABLE_FIELDS = {f for fs in HIDE_GROUPS.values() for f in fs} | {"blood_group", "marital_status", "father_or_husband",
+                                                                    "gender", "full_name_en"}
+
+
 def hidden_fields(p: dict) -> set[str]:
-    return {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())}
+    one_by_one = {x for x in (p.get("hidden") or []) if x in HIDEABLE_FIELDS}
+    return {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())} | one_by_one
 
 
 def own_inlaws(p: dict, h: dict) -> str | None:
@@ -169,7 +204,7 @@ def place_label(data: dict, pid: str | None) -> dict | None:
 
 def location(data: dict, h: dict, p: dict | None = None) -> dict | None:
     """Best known map position: own address > household pin set by hand > household address > place pin."""
-    if p and p.get("geo") and p.get("address_text") and "address" not in hidden_groups(p):
+    if p and p.get("geo") and p.get("address_text") and "address_text" not in hidden_fields(p):
         g = p["geo"]
         return {"lat": float(g["lat"]), "lng": float(g["lng"]), "precision": g.get("precision"), "label": g.get("label")}
     if h.get("lat") not in (None, "") and h.get("lng") not in (None, ""):
@@ -253,7 +288,8 @@ def work_text(p: dict) -> str:
 
 def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None) -> bool:
     """Search by mobile number; numbers the family hid never match (so a search can't confirm them)."""
-    own = [] if "contact" in hidden_groups(p) else [p.get("mobile"), p.get("whatsapp")]
+    hide = hidden_fields(p)
+    own = [p.get(k) for k in ("mobile", "whatsapp") if k not in hide]
     # a printed family number finds the head of that family, not every member
     fam = family_phones(data, h, viewer) if int(p.get("member_no") or 0) == 1 else []
     nums = [re.sub(r"\D", "", str(n or "")) for n in own + fam]
@@ -261,6 +297,12 @@ def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None
 
 
 def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None):
+    # "#12" or a short number finds person number 12
+    m = re.fullmatch(r"\s*#?\s*(\d{1,4})\s*", q or "")
+    if m:
+        pid = data.get("by_no", {}).get(int(m.group(1)))
+        p = data["people"].get(pid or "")
+        return ([person_out(data, p, viewer)] if p else []), None
     qd = re.sub(r"[\s+\-()]", "", q)
     digits = qd if qd.isdigit() and len(qd) >= 5 else ""
     if len(digits) > 10:

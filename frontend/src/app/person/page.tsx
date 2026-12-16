@@ -53,6 +53,7 @@ function PersonView() {
           <Monogram name={p.full_name} size={72} />
           <div className="min-w-0 flex-1">
             <h1 className="font-serif text-2xl font-bold text-maroon-800 sm:text-3xl">
+              {p.no ? <span className="mr-2 text-lg font-normal text-gold-700">#{p.no}</span> : null}
               <NameText gu={p.full_name} en={p.full_name_en} />
             </h1>
             <div className="mt-2 flex flex-wrap gap-1.5">

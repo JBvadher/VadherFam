@@ -52,7 +52,8 @@ def clean_person(fields: dict) -> dict:
             out[k] = bool(v) or ""
         elif k == "hidden":
             items = [str(x) for x in (v or [])]
-            if any(x not in HIDE_CHOICES for x in items):
+            from .directory import HIDEABLE_FIELDS
+            if any(x not in HIDE_CHOICES and x not in HIDEABLE_FIELDS for x in items):
                 raise Invalid("Unknown detail to hide.")
             out[k] = sorted(set(items))
         elif k == "birth_year":

@@ -4,6 +4,14 @@
  * New text is better written as "ગુજરાતી · English" in the component itself.
  */
 export const GU: Record<string, string> = {
+  // mentoring and matrimony
+  "Our families, generation by generation. Each box shows a person's number (#), name and age; ⚭ is their wife or husband.": "પેઢી દર પેઢી આપણા પરિવારો. દરેક ખાનામાં વ્યક્તિનો નંબર (#), નામ અને ઉંમર છે; ⚭ એટલે પતિ કે પત્ની.",
+  "Students ask; mentors accept and take responsibility.": "વિદ્યાર્થી પૂછે; માર્ગદર્શક સ્વીકારે અને જવાબદારી લે.",
+  "For our own families, with privacy first.": "આપણા જ પરિવારો માટે, ગોપનીયતા પહેલાં.",
+  "Request sent. You'll see the answer here.": "વિનંતી મોકલાઈ. જવાબ અહીં દેખાશે.",
+  "e.g. Choosing a course after 12th": "દા.ત. 12 પછી કયો કોર્સ",
+  "Please find and choose the person to ask.": "કૃપા કરી જેને પૂછવું છે તે વ્યક્તિ શોધીને પસંદ કરો.",
+  "Thank you. An admin will check and update the tree.": "આભાર. એડમિન તપાસીને વૃક્ષ સુધારશે.",
   // login, sign-up, links
   "A family admin checks every new account before it can see the directory.": "દરેક નવું ખાતું પરિવારના એડમિન તપાસે છે, પછી જ નિર્દેશિકા જોઈ શકાય છે.",
   "Forgot your password? Ask a family admin to send you a new password link.": "પાસવર્ડ ભૂલી ગયા? પરિવારના એડમિનને નવી પાસવર્ડ લિંક મોકલવા કહો.",
@@ -191,6 +199,25 @@ export const GU: Record<string, string> = {
 
 /** Server messages (the API answers in English). */
 export const GU_API: Record<string, string> = {
+  "Only the person, or their own father or mother, can add a bio data.": "ફક્ત વ્યક્તિ પોતે, કે તેમના માતા-પિતા જ બાયોડેટા ઉમેરી શકે.",
+  "Please give the full date of birth (day, month and year).": "કૃપા કરી પૂરી જન્મતારીખ આપો (દિવસ, મહિનો અને વર્ષ).",
+  "Please fill in every part of the bio data.": "કૃપા કરી બાયોડેટાની બધી વિગતો ભરો.",
+  "Please confirm that they have agreed to be on matrimony.": "કૃપા કરી ખાતરી આપો કે તેમની સંમતિ છે.",
+  "Please give the height in centimetres (e.g. 170).": "કૃપા કરી ઊંચાઈ સેન્ટિમીટરમાં આપો (દા.ત. 170).",
+  "Please give the number families should call once both sides agree.": "બંને પક્ષ સંમત થાય પછી પરિવારો જે નંબર પર ફોન કરે તે આપો.",
+  "Your profile must be approved first.": "પહેલાં તમારો પ્રોફાઇલ મંજૂર થવો જોઈએ.",
+  "Matrimony profiles are shown only to families who have an approved profile here.": "મંજૂર પ્રોફાઇલ ધરાવતા પરિવારોને જ બીજા પ્રોફાઇલ દેખાય છે.",
+  "Only matrimony admins can do this.": "આ ફક્ત મેટ્રિમોની એડમિન કરી શકે.",
+  "Someone outside the family must check this profile.": "આ પ્રોફાઇલ પરિવારની બહારની વ્યક્તિએ તપાસવો જોઈએ.",
+  "Please note what you checked (e.g. called the person or parent).": "શું તપાસ્યું તે નોંધો (દા.ત. વ્યક્તિ કે માતા-પિતાને ફોન કર્યો).",
+  "Please choose the student and the person to ask.": "કૃપા કરી વિદ્યાર્થી અને જેને પૂછવું છે તે પસંદ કરો.",
+  "You can ask only for yourself or someone in your own family.": "તમે ફક્ત પોતાના કે પોતાના પરિવાર માટે જ પૂછી શકો.",
+  "Please say what you need help with and write a short message.": "શેમાં મદદ જોઈએ તે જણાવો અને ટૂંકો સંદેશ લખો.",
+  "There is already an open request to this person.": "આ વ્યક્તિને પહેલેથી એક વિનંતી ખુલ્લી છે.",
+  "Please tick the promise to accept.": "સ્વીકારવા માટે વચન પર ટીક કરો.",
+  "Please add a short note for the student (for example, who could help instead).": "વિદ્યાર્થી માટે ટૂંકી નોંધ લખો (દા.ત. બીજું કોણ મદદ કરી શકે).",
+  "Please add a short closing note (what was achieved, or why it ended).": "ટૂંકી અંતિમ નોંધ લખો (શું થયું, કે કેમ પૂરું થયું).",
+  "This person hasn't joined the website yet, so they can't answer. Please ask their family to sign up, or choose someone else.": "આ વ્યક્તિ હજુ વેબસાઇટ પર જોડાયા નથી, તેથી જવાબ આપી શકતા નથી. તેમના પરિવારને સાઇન અપ કરવા કહો, કે બીજું કોઈ પસંદ કરો.",
   "Another admin changed this request just now. Please refresh and try again.": "બીજા એડમિને હમણાં જ આ વિનંતી બદલી. પાનું ફરી ખોલીને પ્રયત્ન કરો.",
   "Someone else changed this post just now. Please refresh.": "બીજા કોઈએ હમણાં જ આ પોસ્ટ બદલી. પાનું ફરી ખોલો.",
   "Bad date.": "તારીખ ખોટી છે.",

@@ -208,7 +208,9 @@ def route_review(event: dict, admin: dict) -> dict:
 BUSINESS_HINTS = ("business", "shop", "store", "traders", "trading", "agency", "agencies", "industries", "enterprise",
                   "borewell", "boring", "drilling", "transport", "contractor", "dealer", "works", "hardware",
                   "વ્યવસાય", "ધંધો", "દુકાન", "સ્ટોર", "ટ્રેડર્સ", "એજન્સી", "ઇન્ડસ્ટ્રીઝ", "બોરવેલ", "બોરીંગ", "ટ્રાન્સપોર્ટ",
-                  "કોન્ટ્રાક્ટર", "ડીલર", "વર્કસ", "હાર્ડવેર", "એન્ટરપ્રાઇઝ")
+                  "કોન્ટ્રાક્ટર", "ડીલર", "વર્કસ", "હાર્ડવેર", "એન્ટરપ્રાઇઝ",
+                  "બોરિંગ", "ટયુબવેલ", "એન્ટરપ્રાઈઝ", "એન્જીનિયરિંગ", "એન્જીનીયરીંગ", "કોન્ટ્રાકટર", "ઈન્ટરનેશનલ",
+                  "પાયલિંગ", "ડેરી", "પંપ")
 
 
 def route_business_suggestions(event: dict, admin: dict) -> dict:
