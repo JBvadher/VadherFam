@@ -8,7 +8,7 @@ family chose to add it.
 | Register | Who can add | Who can see |
 | --- | --- | --- |
 | Blood donors (group, city, last donation) | the person, their family, or an admin | all members |
-| Volunteers (how they can help, city) | same | all members |
+| Volunteers (how they can help, city); every admin is listed automatically | same | all members |
 | Student mentors (subjects or careers) | same | all members |
 | Elders who would like a call or visit | same | admins and active volunteers; a family sees its own listing |
 
@@ -32,11 +32,26 @@ News (condolence, wedding, birth, achievement), events, businesses, jobs and int
 Families grouped by native village (વતન), linked to each head of family. Admins write the temple, history
 and notes.
 
-## Greetings (`/admin` → Greetings)
+## Birthdays (`/birthdays`)
+
+Every member sees the day's birthdays and wedding anniversaries, with a WhatsApp button to the person when
+they show their number. People who hid their birth details are left out.
+
+## Greetings for groups (`/admin` → Greetings)
 
 Birthdays and wedding anniversaries for a day (default today in India), from dates families entered on
 profiles, with a message ready to share on WhatsApp. People who hid their birth details are left out. The
 printed lists only give birth years, so the list fills up as families add dates.
+
+## Businesses from the family list (`/admin` → Businesses)
+
+Work lines from the printed list that look like a business are suggested to admins. An admin checks with the
+family, corrects the name and adds it; only then do members see it.
+
+## Help requests
+
+Help lives inside the Community tab. How money reaches a family is not decided yet, so UPI IDs are not asked
+for or shown (`HELP_SHOW_UPI=false`); gifts are still recorded and confirmed by the family.
 
 ## Not in this round
 

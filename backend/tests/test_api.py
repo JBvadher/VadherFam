@@ -567,7 +567,7 @@ def test_help_request_two_admins_direct_gifts_open_record(api):
     assert call(api_mod, "POST", "/api/help/give", {"id": hid, "amount": "5000", "ref": "UPI123", "private": True}, token=other)[0] == 200
     r = call(api_mod, "GET", "/api/help/one", qs={"id": hid}, token=usr)[1]["request"]
     assert r["given"] == 5000 and r["confirmed"] == 0 and r["gifts_list"][0]["name"] == "A member"
-    assert r["upi_id"] == "testfamily@okaxis"
+    assert r["upi_id"] is None  # how money reaches the family is not decided yet, so no UPI is shown
     g = r["gifts_list"][0]["id"]
     assert call(api_mod, "POST", "/api/help/confirm", {"id": hid, "gift_id": g}, token=other)[0] == 403
     assert call(api_mod, "POST", "/api/help/confirm", {"id": hid, "gift_id": g}, token=usr)[0] == 200

@@ -42,6 +42,7 @@ MEMBERS = {
     ("POST", "/api/board/remove"): board.route_remove,
     ("POST", "/api/board/rsvp"): board.route_rsvp,
     ("GET", "/api/villages"): villages.route_list,
+    ("GET", "/api/birthdays"): villages.route_birthdays_today,
     ("GET", "/api/village"): villages.route_one,
 }
 ADMINS = {
@@ -58,6 +59,8 @@ ADMINS = {
     ("POST", "/api/admin/help/close"): helpreq.route_close,
     ("GET", "/api/admin/board"): board.route_pending,
     ("GET", "/api/admin/volunteers"): registers.route_volunteers_waiting,
+    ("GET", "/api/admin/business-suggestions"): board.route_business_suggestions,
+    ("POST", "/api/admin/business-from-list"): board.route_business_from_list,
     ("POST", "/api/admin/volunteers/approve"): registers.route_approve_volunteer,
     ("POST", "/api/admin/board/review"): board.route_review,
     ("POST", "/api/admin/village"): villages.route_save,

@@ -107,7 +107,10 @@ def route_list(event: dict, member: dict) -> dict:
 
 
 def route_post(event: dict, member: dict) -> dict:
-    data = common.body_of(event)
+    return _create(common.body_of(event), member)
+
+
+def _create(data: dict, member: dict, extra: dict | None = None) -> dict:
     kind, sub = str(data.get("kind", "")), str(data.get("sub", ""))
     if kind not in KINDS or sub not in KINDS[kind]:
         return common.response(400, {"error": "Please choose what kind of post this is."})
@@ -135,7 +138,7 @@ def route_post(event: dict, member: dict) -> dict:
     admin = common.is_admin(member)
     item.update(pk="post", sk=f"{now}#{os.urandom(3).hex()}", kind=kind, sub=sub, date=date, link=link,
                 contact=contact, by=member["phone"], by_pid=member.get("person_id"), created_at=now,
-                status="approved" if admin else "pending")
+                status="approved" if admin else "pending", **(extra or {}))
     if admin:
         item.update(reviewed_by=member["phone"], review_note="Posted by an admin")
     _t().put_item(Item=item)
@@ -198,3 +201,43 @@ def route_review(event: dict, admin: dict) -> dict:
         return common.response(409, BUSY)
     common.audit(admin["phone"], f"post_{row['status']}", row["sk"])
     return common.response(200, {"status": row["status"]})
+
+
+# --- businesses from the printed family list ---------------------------------------------------
+
+BUSINESS_HINTS = ("business", "shop", "store", "traders", "trading", "agency", "agencies", "industries", "enterprise",
+                  "borewell", "boring", "drilling", "transport", "contractor", "dealer", "works", "hardware",
+                  "વ્યવસાય", "ધંધો", "દુકાન", "સ્ટોર", "ટ્રેડર્સ", "એજન્સી", "ઇન્ડસ્ટ્રીઝ", "બોરવેલ", "બોરીંગ", "ટ્રાન્સપોર્ટ",
+                  "કોન્ટ્રાક્ટર", "ડીલર", "વર્કસ", "હાર્ડવેર", "એન્ટરપ્રાઇઝ")
+
+
+def route_business_suggestions(event: dict, admin: dict) -> dict:
+    """Work lines from the family list that look like a business. Nothing shows to members until an admin
+    adds it (after checking with the family)."""
+    d = directory.load()
+    added = {r.get("source_pid") for r in _rows("post") if r.get("kind") == "business" and r.get("status") != "removed"}
+    out = []
+    for p in d["people"].values():
+        if p.get("is_deceased") or p["id"] in added:
+            continue
+        text = " ".join(str(p.get(k) or "") for k in ("business_name", "business_details", "occupation"))
+        likely = p.get("occupation_type") == "business" or bool(p.get("business_name")) or \
+            any(h in text.lower() for h in BUSINESS_HINTS)
+        if not text.strip() or not likely:
+            continue
+        h = d["households"].get(p.get("household_id", ""), {})
+        out.append({"person_id": p["id"], "name": p.get("full_name"), "text": text.strip(),
+                    "business_name": p.get("business_name") or "", "work_place": p.get("work_place") or "",
+                    "residence": directory.place_label(d, h.get("residence_place_id")),
+                    "phones": directory.family_phones(d, h, admin)})
+    out.sort(key=lambda r: r["name"] or "")
+    return common.response(200, {"items": out})
+
+
+def route_business_from_list(event: dict, admin: dict) -> dict:
+    data = common.body_of(event)
+    pid = str(data.get("person_id", ""))
+    if pid not in directory.load()["people"]:
+        return common.response(404, {"error": "Not found."})
+    fields = {k: data.get(k, "") for k in ("title", "trade", "city", "body", "contact", "link")}
+    return _create({**fields, "kind": "business", "sub": str(data.get("sub") or "service")}, admin, {"source_pid": pid})

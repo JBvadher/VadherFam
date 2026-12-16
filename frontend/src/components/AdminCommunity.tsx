@@ -140,3 +140,55 @@ export function WaitingVolunteers({ onCount }: { onCount?: (n: number) => void }
     </Card>
   );
 }
+
+type Suggestion = { person_id: string; name: string; text: string; business_name: string; work_place: string; residence?: { name_en: string } | null; phones: string[] };
+
+/** Work lines from the printed list that look like a business. An admin checks with the family, then adds it. */
+export function BusinessSuggestions() {
+  const [items, setItems] = useState<Suggestion[] | null>(null);
+  const [edit, setEdit] = useState<Record<string, { title: string; trade: string; city: string; contact: string }>>({});
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    api<{ items: Suggestion[] }>("/api/admin/business-suggestions").then((r) => setItems(r.items)).catch((e) => handleAuthError(e) || setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const add = async (s: Suggestion) => {
+    setErr("");
+    const v = edit[s.person_id] ?? { title: s.business_name || s.text, trade: "", city: s.residence?.name_en ?? "", contact: s.phones[0] ?? "" };
+    await api("/api/admin/business-from-list", { body: { person_id: s.person_id, ...v } }).catch((e) => setErr(e.message));
+    load();
+  };
+  return (
+    <Card>
+      <Heading>{`યાદીમાંથી વ્યવસાય · Businesses from the family list${items ? ` (${items.length})` : ""}`}</Heading>
+      <p className="mb-3 text-sm text-muted">
+        {bi("છાપેલી યાદીમાં વ્યવસાય જેવી લાગતી કામની વિગતો. પરિવારને પૂછીને નામ સુધારો, પછી ઉમેરો; ઉમેર્યા પછી જ સભ્યો જુએ છે. · Work lines from the printed list that look like a business. Check with the family, correct the name, then add it; members see it only after you add it.")}
+      </p>
+      {err && <Alert>{err}</Alert>}
+      {items && items.length === 0 && <p className="text-sm text-muted">{bi("બધું જોવાઈ ગયું. · Nothing left to check.")}</p>}
+      <ul className="space-y-3">
+        {items?.map((s) => {
+          const v = edit[s.person_id] ?? { title: s.business_name || s.text, trade: "", city: s.residence?.name_en ?? "", contact: s.phones[0] ?? "" };
+          const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setEdit({ ...edit, [s.person_id]: { ...v, [k]: e.target.value } });
+          return (
+            <li key={s.person_id} className="rounded-lg border border-gold-300 bg-white p-3 text-sm">
+              <div className="mb-2">
+                <Link href={`/person/?id=${encodeURIComponent(s.person_id)}`} className="font-semibold underline">{s.name}</Link>
+                <span className="text-muted"> · {s.text}</span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-4">
+                <input className={inputCls} value={v.title} onChange={set("title")} placeholder="Business name" />
+                <input className={inputCls} value={v.trade} onChange={set("trade")} placeholder="e.g. Borewell" />
+                <input className={inputCls} value={v.city} onChange={set("city")} placeholder="City" />
+                <input className={inputCls} value={v.contact} onChange={set("contact")} placeholder="98xxx xxxxx" />
+              </div>
+              <Button className="mt-2" kind="outline" onClick={() => add(s)}>
+                {bi("+ વ્યવસાયમાં ઉમેરો · Add to businesses")}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}

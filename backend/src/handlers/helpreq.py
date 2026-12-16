@@ -20,6 +20,8 @@ CAUSES = {"medical", "death", "education", "disaster", "other"}
 APPROVALS_NEEDED = int(os.environ.get("HELP_APPROVALS", "2"))
 UPI = re.compile(r"^[A-Za-z0-9.\-_]{2,256}@[A-Za-z]{2,64}$")
 MAX_AMOUNT = 1_00_00_000  # ₹1 crore
+# How money reaches a family is not decided yet, so UPI IDs are neither asked for nor shown.
+SHOW_UPI = os.environ.get("HELP_SHOW_UPI", "false") == "true"
 
 
 def _t():
@@ -149,7 +151,7 @@ def route_one(event: dict, member: dict) -> dict:
     manages = _manages(req, member)
     out = _summary(req, gifts)
     out.update({
-        "story": req.get("story"), "upi_id": req.get("upi_id") if req.get("status") == "approved" or manages else None,
+        "story": req.get("story"), "upi_id": req.get("upi_id") if SHOW_UPI and (req.get("status") == "approved" or manages) else None,
         "raised_by_name": names.get(req.get("raised_by", ""), "A member"),
         "approvals": [{"name": names.get(a["phone"], "An admin"), "note": a.get("note"), "at": a.get("at")} for a in req.get("approvals", [])],
         "rejection": ({"name": names.get(req["rejection"].get("phone", ""), "An admin"),
@@ -183,7 +185,7 @@ def route_raise(event: dict, member: dict) -> dict:
         return common.response(400, {"error": "Please fill in the title, who it is for and what happened."})
     if cause not in CAUSES:
         return common.response(400, {"error": "Pick the kind of help."})
-    if not UPI.match(upi):
+    if upi and not UPI.match(upi):
         return common.response(400, {"error": "Enter the family's UPI ID, e.g. name@okaxis."})
     try:
         amount = _amount(data.get("amount_needed"))

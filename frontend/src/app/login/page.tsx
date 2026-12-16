@@ -75,7 +75,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md">
       <div className="mb-6 text-center">
-        <Emblem size={64} className="mx-auto mb-3 drop-shadow" />
+        <Emblem size={96} className="mx-auto mb-2 drop-shadow" />
         <h1 className="font-serif text-3xl font-bold text-maroon-800">રાજપૂત નાડોદા પરિવાર</h1>
         <p className="font-serif text-gold-700">{bi("સભ્યોની પરિવાર નિર્દેશિકા · Rajput Nadoda Parivar · Community Directory")}</p>
       </div>

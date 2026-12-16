@@ -107,3 +107,36 @@ def test_board_review_refuses_a_stale_write(api):
     assert board._save({**first, "status": "approved"}) is True
     assert board._save({**second, "status": "rejected"}) is False
     assert board._get(pid)["status"] == "approved"
+
+
+def test_admins_are_volunteers_birthdays_for_all_businesses_from_list(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    adm, usr = "919800000141", "919800000142"
+    tok_adm = _approved(api_mod, sup, adm, "T-02-01")
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": adm, "role": "admin"}, token=sup)[0] == 200
+    tok_usr = _approved(api_mod, sup, usr, "T-01-01")
+    vols = call(api_mod, "GET", "/api/registers", qs={"kind": "volunteer"}, token=tok_usr)[1]["items"]
+    assert [v["person_id"] for v in vols] == ["T-02-01"] and vols[0]["admin"] and vols[0]["approved"]
+    # members see today's birthdays without the admin page; hidden birth details stay out
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"birth_date": "1970-04-20", "mobile": "9800000142"}}, token=tok_usr)[0] == 200
+    b = call(api_mod, "GET", "/api/birthdays", qs={"date": "2026-04-20"}, token=tok_usr)[1]
+    assert b["birthdays"][0]["id"] == "T-01-01" and b["birthdays"][0]["mobile"].endswith("9800000142") and "message" not in b
+    # businesses suggested from the family list, added only by an admin
+    assert call(api_mod, "GET", "/api/admin/business-suggestions", token=tok_usr)[0] == 403
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"occupation_type": "business", "business_name": "Test Borewell"}}, token=tok_usr)[0] == 200
+    sug = call(api_mod, "GET", "/api/admin/business-suggestions", token=sup)[1]["items"]
+    assert [s["person_id"] for s in sug] == ["T-01-01"]
+    assert call(api_mod, "POST", "/api/admin/business-from-list", {"person_id": "T-01-01", "title": "Test Borewell", "trade": "Borewell", "contact": "9800000142"}, token=sup)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/business-suggestions", token=sup)[1]["items"] == []
+    assert len(call(api_mod, "GET", "/api/board", qs={"kind": "business"}, token=tok_adm)[1]["items"]) == 1
+
+
+def test_help_request_without_upi(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000151", "T-01-01")
+    body = {"title": "Fees", "story": "Fee receipt", "cause": "education", "beneficiary_name": "Test student", "amount_needed": "5000"}
+    st, out = call(api_mod, "POST", "/api/help/raise", body, token=usr)
+    assert st == 200
+    assert call(api_mod, "GET", "/api/help/one", qs={"id": out["id"]}, token=usr)[1]["request"]["upi_id"] is None

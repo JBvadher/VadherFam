@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 
 from . import common, directory
 
@@ -33,7 +33,9 @@ def _rows(pk: str) -> list[dict]:
 
 
 def is_volunteer(member: dict) -> bool:
-    """An active volunteer whom an admin has approved. Only they (and admins) see elders' details."""
+    """An active volunteer whom an admin has approved, or an admin. Only they see elders' details."""
+    if common.is_admin(member):
+        return True
     pid = member.get("person_id")
     row = _t().get_item(Key={"pk": "reg#volunteer", "sk": pid}).get("Item") if pid else None
     return bool(row and row.get("active") and row.get("approved_by"))
@@ -85,12 +87,40 @@ def route_list(event: dict, member: dict) -> dict:
         if text and text not in " ".join(str(row.get(k) or "") for k in ("skills", "subjects", "note", "needs")).lower():
             continue
         out.append(_out(d, row, member, kind))
+    if kind == "volunteer":  # admins are volunteers by default
+        listed = {r["person_id"] for r in out}
+        for m in _admin_members():
+            p = d["people"].get(m.get("person_id") or "")
+            if not p or p["id"] in listed:
+                continue
+            h = d["households"].get(p.get("household_id", ""), {})
+            place = directory.place_label(d, h.get("residence_place_id")) or {}
+            row = {"person_id": p["id"], "name": p.get("full_name"), "name_en": p.get("full_name_en"),
+                   "city": p.get("city") or place.get("name_en") or h.get("residence_text") or "",
+                   "skills": "એડમિન: સાઇટ અને સમાજના કોઈપણ કામમાં મદદ · Admin: help with anything on the site or in the community",
+                   "contact": m["phone"], "active": True, "approved": True, "admin": True,
+                   "can_edit": directory.can_edit_person(member, p)}
+            if city and city not in row["city"].lower():
+                continue
+            if text and text not in row["skills"].lower():
+                continue
+            out.append(row)
     out.sort(key=lambda r: (not r["active"], (r.get("city") or "").lower(), r.get("name") or ""))
     mine = [{"id": p["id"], "name": p.get("full_name")} for p in d["people"].values()
             if not p.get("is_deceased") and (member.get("person_id") == p["id"] or
                                              (member.get("household_id") and member["household_id"] == p.get("household_id")))]
     return common.response(200, {"items": out, "family": mine, "blood_groups": BLOOD_GROUPS,
                                  "can_see_elders": _may_see("elder", member)})
+
+
+def _admin_members() -> list[dict]:
+    items, kw = [], {"FilterExpression": Attr("sk").eq("member")}
+    while True:
+        r = _t().scan(**kw)
+        items += [m for m in r.get("Items", []) if m.get("role") in common.ADMIN_ROLES]
+        if "LastEvaluatedKey" not in r:
+            return items
+        kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
 
 
 def route_save(event: dict, member: dict) -> dict:

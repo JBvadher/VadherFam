@@ -22,9 +22,8 @@ export default function Nav() {
     ["/", "મુખ્ય", "Home"],
     ["/search/", "શોધો", "Search"],
     ["/map/", "નકશો", "Map"],
-    ["/help/", "મદદ", "Help"],
     ["/community/", "સમાજ", "Community"],
-    ["/me/", "મારી પ્રોફાઇલ", "My profile"],
+    [member?.person_id ? `/person/?id=${encodeURIComponent(member.person_id)}` : "/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
   if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
   if (member?.role === "superadmin") links.push(["/tree/", "પરિવાર વૃક્ષ", "Clan tree"]);
@@ -33,7 +32,7 @@ export default function Nav() {
     <header className="sticky top-0 z-[1000] border-b-2 border-gold-500 bg-maroon-800 text-white shadow-md">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
         <Link href="/" className="flex items-center gap-3">
-          <Emblem size={36} />
+          <Emblem size={44} />
           <span className="leading-tight">
             <span className="lang-gu block font-serif text-lg font-bold tracking-wide text-gold-100">રાજપૂત નાડોદા પરિવાર</span>
             <span className="lang-en block text-[11px] uppercase tracking-[0.2em] text-gold-300 [html[data-lang=en]_&]:text-sm [html[data-lang=en]_&]:font-bold [html[data-lang=en]_&]:text-gold-100">
@@ -54,7 +53,7 @@ export default function Nav() {
         <nav className="border-t border-maroon-700 bg-maroon-900/40">
           <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 text-sm">
             {links.map(([to, gu, en]) => {
-              const active = to === "/" ? path === "/" : path?.startsWith(to);
+              const active = to === "/" ? path === "/" : path?.startsWith(to.split("?")[0]);
               return (
                 <Link
                   key={to}
