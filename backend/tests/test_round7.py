@@ -97,3 +97,6 @@ def test_relations_follow_the_printed_book(api):
     root, _ = tree.household_tree(directory.load(), "T-01")
     assert root["id"] == "T-01-01" and [s["id"] for s in root["spouses"]] == ["T-01-02"]
     assert call(api_mod, "POST", "/api/person/save", bad, token=sup)[0] == 200
+    directory._cache.update(at=0, data=None)
+    root, _ = tree.household_tree(directory.load(), "T-01")   # the admin's correction now decides the tree
+    assert [c["id"] for c in root["children"]] == ["T-01-02"] and root["spouses"] == []

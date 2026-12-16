@@ -180,6 +180,8 @@ def route_save(event: dict, member: dict) -> dict:
                 if k in pfields and str(pfields[k] or "") != str(p.get(k) or ""):
                     return common.response(403, {"error": "Relations come from the printed family book. Please ask an admin to change them."})
                 pfields.pop(k, None)
+        elif p.get("source") != "web" and any(k in pfields and str(pfields[k] or "") != str(p.get(k) or "") for k in RELATION_FIELDS):
+            pfields["relation_by_admin"] = member["phone"]   # an admin's correction now outranks the printed relation
         hid = p.get("household_id", "")
     else:
         if not pfields.get("full_name"):
