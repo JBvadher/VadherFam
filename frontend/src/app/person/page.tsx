@@ -11,6 +11,7 @@ import InviteButton from "@/components/InviteButton";
 import { Alert, Badge, Button, Card, Heading, LinkButton, Monogram, Spinner } from "@/components/ui";
 import { bi, NameText, T } from "@/lib/lang";
 import SendToAdmin from "@/components/SendToAdmin";
+import Businesses from "@/components/Businesses";
 
 type Likes = { count: number; mine: boolean };
 type Data = { person: Person; household: Household; family: Person[]; likes?: Likes };
@@ -73,6 +74,11 @@ function PersonView() {
                 ⚙ ખાતું અને પાસવર્ડ · Account and password
               </LinkButton>
             )}
+            {member?.person_id === p.id && !admin && (
+              <LinkButton href="/me/#admin" kind="ghost">
+                🛡 એડમિન બનવા વિનંતી · Ask to become an admin
+              </LinkButton>
+            )}
             {admin && <InviteButton personId={p.id} name={p.full_name} />}
           </div>
         </div>
@@ -113,6 +119,8 @@ function PersonView() {
           <Phones phones={phones} />
         </Card>
       </div>
+
+      <Businesses personId={p.id} canEdit={!!p.can_edit} name={p.full_name} />
 
       <Card>
         <Heading

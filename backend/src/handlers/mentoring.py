@@ -15,7 +15,7 @@ from boto3.dynamodb.conditions import Key
 from . import common, directory
 
 PK = "mentor"
-PROMISE = ("I will guide this student with care, keep our talks respectful and private, and tell their family or an "
+PROMISE = ("I will guide this person with care, keep our talks respectful and private, and tell their family or an "
            "admin if anything worries me.")
 STATUSES = ("pending", "accepted", "declined", "closed", "withdrawn")
 

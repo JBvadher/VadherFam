@@ -39,7 +39,10 @@ export const GUIDES = {
     start: "તમારી અટક અને ગામ ખોલો, અને તમારો પરિવાર શોધો. કંઈ ખોટું લાગે તો ‘ફેરફાર સૂચવો’ દબાવો. · Open your surname and village and find your family. If something looks wrong, press ‘Suggest a change’.",
     empty: "આ અટકમાં હજુ કોઈ પરિવાર નથી. · No families under this surname yet.",
     how: [
-      "દરેક ખાનું એક વ્યક્તિ છે, તેની પાસે તેના પત્ની અને નીચે સંતાન. · Each box is a person, with their wife beside them and their children below.",
+      "દરેક ખાનું એક વ્યક્તિ છે, નીચે તેમના સંતાન. · Each box is a person, with their children below.",
+      "નામ દબાવો તો તેમની આખી શાખા ખૂલે: પત્ની, સંતાન અને આગળની પેઢીઓ. · Press a name to open their whole branch: wife, children and the generations after.",
+      "ઉપરના − / + બટનથી ઝાડ નાનું-મોટું કરો; બાજુમાં સરકાવીને ફરો. · Use the − / + buttons to zoom out or in; scroll sideways to move around.",
+      "અટક બટનથી કુળ પસંદ કરો (વાઢેર, ખેર...). નવા સભ્યો જોડાય તેમ ઝાડ અને બટન આપોઆપ બદલાય છે. · Pick a clan with the surname buttons (Vadher, Kher...). The tree and buttons update by themselves as new members join.",
       "#નંબર દરેક વ્યક્તિનો કાયમી નંબર છે; એડમિન તેનાથી ઝડપથી ઉમેરો કે સુધારો કરી શકે. · The #number is each person's permanent number; admins use it to add or fix things quickly.",
       "‘સંભવિત’ શાખા નામ પરથી ધારેલી છે; એડમિન ખાતરી કરે પછી ‘ચકાસેલી’ બને છે. · A ‘likely’ branch is guessed from names; it becomes ‘confirmed’ once an admin checks it.",
       "સભ્યો ફેરફાર માગી શકે; એડમિન મંજૂર કરે પછી ઝાડ બદલાય છે. · Members can ask for a change; the tree changes once an admin approves.",
@@ -47,7 +50,7 @@ export const GUIDES = {
     ],
   },
   community: {
-    why: "આ વિભાગ સમાજમાં એકબીજાને મદદ કરવા માટે છે: મુશ્કેલીમાં સાથ, વિદ્યાર્થીઓને માર્ગદર્શન, વડીલોની સંભાળ અને સારા સમાચાર વહેંચવા. · This section is for helping each other: support in hard times, guidance for students, care for elders and sharing good news.",
+    why: "આ વિભાગ સમાજમાં એકબીજાને મદદ કરવા માટે છે: મુશ્કેલીમાં સાથ, માર્ગદર્શન, વડીલોની સંભાળ અને સારા સમાચાર વહેંચવા. · This section is for helping each other: support in hard times, guidance on any topic, care for elders and sharing good news.",
     start: "તમે શું આપી શકો તે પસંદ કરો: રક્તદાન, સ્વયંસેવા કે માર્ગદર્શન. · Pick one thing you can give: blood, time as a volunteer, or guidance.",
     how: [
       "મદદ: સારા કામ માટે મદદની વિનંતી; બે એડમિન તપાસે પછી જ દેખાય છે. · Help: requests for good causes; shown only after two admins check them.",
@@ -98,12 +101,12 @@ export const GUIDES = {
     ],
   },
   mentor: {
-    why: "વિદ્યાર્થીઓને સાચું માર્ગદર્શન મળે: કયો કોર્સ, કઈ પરીક્ષા, કઈ કારકિર્દી. આપણા ડૉક્ટર, CA, એન્જિનિયર મદદ કરે. · So students get the right guidance on courses, exams and careers, from our own doctors, CAs and engineers.",
-    start: "તમે માર્ગદર્શન આપી શકો? ‘માર્ગદર્શક બનો’ દબાવો. વિદ્યાર્થી છો? ‘માર્ગદર્શન માગો’ ખોલો. · Can you guide? Press ‘Offer to mentor’. A student? Open ‘Ask for a mentor’.",
-    empty: "હજુ કોઈ માર્ગદર્શક નથી. તમારા અનુભવથી કોઈ વિદ્યાર્થીનું ભવિષ્ય બદલી શકો! · No mentors yet. Your experience could change a student's future!",
+    why: "કોઈને પણ, કોઈ પણ વિષયમાં સાચું માર્ગદર્શન મળે: ભણતર, કારકિર્દી, ધંધો, ખેતી, કાયદો, આરોગ્ય. આપણા જ અનુભવી લોકો મદદ કરે. · So anyone gets the right guidance on any topic: studies, careers, business, farming, legal matters, health, from our own experienced people.",
+    start: "તમે માર્ગદર્શન આપી શકો? ‘માર્ગદર્શક બનો’ દબાવો. સલાહ જોઈએ છે? ‘માર્ગદર્શન માગો’ ખોલો. · Can you guide? Press ‘Offer to mentor’. Need advice? Open ‘Ask for a mentor’.",
+    empty: "હજુ કોઈ માર્ગદર્શક નથી. તમારો અનુભવ કોઈનું જીવન બદલી શકે! · No mentors yet. Your experience could change someone's life!",
     how: [
       "માર્ગદર્શકો પોતાના વિષયો સાથે અહીં દેખાય છે. · Mentors are listed here with their subjects.",
-      "વિદ્યાર્થી કોઈ પણ વ્યક્તિને માર્ગદર્શન માટે વિનંતી મોકલી શકે. · A student can send a mentoring request to anyone.",
+      "કોઈ પણ સભ્ય કોઈ પણ વ્યક્તિને માર્ગદર્શન માટે વિનંતી મોકલી શકે. · Any member can send a mentoring request to anyone.",
       "માર્ગદર્શક સ્વીકારે ત્યારે જવાબદારી લે છે, અને બંનેને એકબીજાનો નંબર દેખાય છે. · When the mentor accepts, they take responsibility, and both see each other's number.",
     ],
   },
@@ -153,15 +156,15 @@ export const GUIDES = {
     how: ["ગામ પર ક્લિક કરવાથી ત્યાંના પરિવારો દેખાય છે. · Click a village to see its families.", "એડમિન ગામનો ઇતિહાસ અને મંદિરની વિગત ઉમેરી શકે. · Admins can add the village's history and temple."],
   },
   mentoring: {
-    why: "વિદ્યાર્થી કોઈ પણ અનુભવી વ્યક્તિને માર્ગદર્શન માટે સીધી વિનંતી મોકલી શકે. તેઓ સ્વીકારે ત્યારે જવાબદારી લે છે. · A student can ask any experienced person for guidance. When they accept, they take responsibility for it.",
+    why: "કોઈ પણ સભ્ય, કોઈ પણ વિષયમાં, અનુભવી વ્યક્તિને સીધી વિનંતી મોકલી શકે. તેઓ સ્વીકારે ત્યારે જવાબદારી લે છે. · Any member can ask an experienced person for guidance on any topic. When they accept, they take responsibility for it.",
     start: "‘માર્ગદર્શન માગો’ દબાવો, વ્યક્તિ શોધો અને શું મદદ જોઈએ તે લખો. · Press ‘Ask for a mentor’, find the person and write what you need.",
     empty: "હજુ કોઈ માર્ગદર્શન વિનંતી નથી. કોઈ મોટાને પૂછતાં ખચકાશો નહીં! · No mentoring requests yet. Don't hesitate to ask an elder!",
     how: [
-      "વિદ્યાર્થી કે તેનો પરિવાર વિનંતી મોકલે; ફક્ત જેને પૂછ્યું હોય તે જવાબ આપી શકે. · The student or their family sends the request; only the person asked can answer.",
+      "પૂછનાર કે તેનો પરિવાર વિનંતી મોકલે; ફક્ત જેને પૂછ્યું હોય તે જવાબ આપી શકે. · The person asking, or their family, sends the request; only the person asked can answer.",
       "સ્વીકારતી વખતે માર્ગદર્શક વચન આપે: કાળજી, આદર અને ગોપનીયતા. · On accepting, the mentor makes a promise: care, respect and privacy.",
       "સ્વીકાર્યા પછી બંનેને એકબીજાનો નંબર દેખાય છે. · After acceptance both see each other's number.",
       "દરેક વાતચીતની ટૂંકી નોંધ રાખો; પૂરું થાય ત્યારે નોંધ સાથે બંધ કરો. · Keep a short note of each talk; close it with a note when done.",
-      "એડમિન બધી ચાલુ જોડી જોઈ શકે, જેથી કોઈ વિદ્યાર્થી મદદ વગર ન રહે. · Admins see every open pair, so no student is left without help.",
+      "એડમિન બધી ચાલુ જોડી જોઈ શકે, જેથી કોઈ મદદ વગર ન રહે. · Admins see every open pair, so nobody is left without help.",
     ],
   },
   matrimony: {
@@ -176,6 +179,15 @@ export const GUIDES = {
       "આપણો સમાજ નાનો છે, તેથી નામ, ઉંમર અને ગામ પરથી કોઈ ઓળખી પણ શકે. કૃપા કરી આદરથી જુઓ અને વાત બહાર ન કરો. · Our community is small, so someone may still guess who it is from first name, age and village. Please browse with respect and keep it private.",
       "એક જ ગોત્ર કે કુટુંબ હોય તો ચેતવણી દેખાય છે. · A warning shows if both are of the same gotra or family line.",
       "કોણે તમારો પ્રોફાઇલ જોયો તે તમે જોઈ શકો; એક ક્લિકે છુપાવો કે કાઢી નાખો. · You can see who viewed your profile; hide or delete it with one tap.",
+    ],
+  },
+  do: {
+    why: "સમાજ માટે શું કરી શકાય તેની બધી રીતો એક જગ્યાએ: નાની બાબતોથી મોટી જવાબદારી સુધી. · Every way to help the community in one place, from small things to bigger responsibilities.",
+    start: "ઝડપી કામથી શરૂ કરો: પ્રોફાઇલ પૂરી કરો. · Start with a quick one: complete your profile.",
+    how: [
+      "કંઈ પણ ફરજિયાત નથી; જે ગમે તે પસંદ કરો. · Nothing is required; pick what you like.",
+      "દરેક કાર્ડમાં કેમ, કેવી રીતે અને જવાબદારી લખેલી છે. · Each card says why, how, and any responsibility.",
+      "નવી સુવિધા ઉમેરાય ત્યારે આ પાનું પણ આપોઆપ વધે છે. · When a new feature is added, it appears here too.",
     ],
   },
   admin: {

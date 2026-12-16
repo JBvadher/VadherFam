@@ -158,6 +158,27 @@ def eligible_for(member: dict, d: dict | None = None) -> list[dict]:
     return out
 
 
+def why_not(member: dict, d: dict) -> list[str]:
+    """Plain reasons why this login doesn't see matrimony, so nobody is left wondering."""
+    me = d["people"].get(member.get("person_id") or "")
+    if not me:
+        return ["not_linked"]
+    out = []
+    status = (me.get("marital_status") or "").lower()
+    if status not in SINGLE:
+        out.append(f"status_{status}")
+    elif me.get("gender") not in MIN_AGE:
+        out.append("no_gender")
+    else:
+        a = person_age(me)
+        if a is None:
+            out.append("no_birth")
+        elif a < MIN_AGE[me["gender"]]:
+            out.append(f"too_young_{me['gender']}")
+    out.append("no_child")   # and no son or daughter of marrying age linked to them as a parent
+    return out
+
+
 def can_see(member: dict) -> bool:
     return is_reviewer(member) or bool(eligible_for(member)) or bool(_my_profiles(member))
 
@@ -235,7 +256,8 @@ def route_mine(event: dict, member: dict) -> dict:
     family = [{"id": p["id"], "name": p.get("full_name"), "gender": p.get("gender"), "age": person_age(p),
                "birth_date": p.get("birth_date") or "", "self": p["id"] == member.get("person_id")}
               for p in eligible_for(member, d)]
-    return common.response(200, {"visible": can_see(member), "profiles": mine, "family": family,
+    return common.response(200, {"visible": can_see(member), "why_not": [] if family or mine else why_not(member, d),
+                                 "profiles": mine, "family": family,
                                  "can_browse": _can_browse(member), "reviewer": is_reviewer(member),
                                  "min_age": MIN_AGE, "required": list(REQUIRED)})
 

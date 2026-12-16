@@ -7,7 +7,7 @@ from boto3.dynamodb.conditions import Key
 
 from . import common, directory
 
-KINDS = {"suggestion", "message", "report"}
+KINDS = {"suggestion", "message", "report", "admin_request"}
 PER_DAY = 10
 
 

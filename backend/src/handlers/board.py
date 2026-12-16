@@ -68,7 +68,7 @@ def _poster_name(d: dict, row: dict) -> str:
 
 def _out(d: dict, row: dict, member: dict, rsvps: list[dict] | None = None) -> dict:
     out = {k: row.get(k) for k in ("kind", "sub", "title", "body", "city", "place", "time", "date", "org", "trade",
-                                   "how_to_apply", "link", "contact", "status", "review_note", "created_at")}
+                                   "how_to_apply", "link", "contact", "status", "review_note", "created_at", "owner_pid")}
     out.update(id=row["sk"], by=_poster_name(d, row), mine=row.get("by") == member["phone"],
                can_remove=row.get("by") == member["phone"] or common.is_admin(member))
     if row.get("kind") == "event":
@@ -87,6 +87,7 @@ def route_list(event: dict, member: dict) -> dict:
     admin = common.is_admin(member)
     city = (qs.get("city") or "").strip().lower()
     text = (qs.get("q") or "").strip().lower()
+    person = (qs.get("person") or "").strip()
     out = []
     for row in _rows("post", newest_first=True):
         if row.get("kind") != kind or row.get("status") == "removed":
@@ -94,6 +95,8 @@ def route_list(event: dict, member: dict) -> dict:
         if row.get("status") != "approved" and not (admin or row.get("by") == member["phone"]):
             continue
         if city and city not in (row.get("city") or "").lower():
+            continue
+        if person and person not in (row.get("owner_pid"), row.get("source_pid")):
             continue
         if text and text not in " ".join(str(row.get(k) or "") for k in ("title", "body", "org", "trade", "sub")).lower():
             continue
@@ -107,7 +110,15 @@ def route_list(event: dict, member: dict) -> dict:
 
 
 def route_post(event: dict, member: dict) -> dict:
-    return _create(common.body_of(event), member)
+    data = common.body_of(event)
+    extra = None
+    owner = str(data.get("owner_pid") or "")
+    if owner:   # a business on someone's own profile: only for yourself or your family
+        p = directory.load()["people"].get(owner)
+        if not p or not directory.can_edit_person(member, p):
+            return common.response(403, {"error": "You can add a business only for yourself or your own family."})
+        extra = {"owner_pid": owner}
+    return _create(data, member, extra)
 
 
 def _create(data: dict, member: dict, extra: dict | None = None) -> dict:

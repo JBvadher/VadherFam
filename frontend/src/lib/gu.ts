@@ -4,9 +4,14 @@
  * New text is better written as "ગુજરાતી · English" in the component itself.
  */
 export const GU: Record<string, string> = {
+  "Every way you can help the community, small or big. Nothing is required; pick what feels right.": "સમાજને મદદ કરવાની નાની-મોટી દરેક રીત. કંઈ ફરજિયાત નથી; જે ગમે તે પસંદ કરો.",
+  "How the website is growing: what we added, when, and why.": "વેબસાઇટ કેવી રીતે આગળ વધે છે: શું ઉમેર્યું, ક્યારે અને કેમ.",
+  "Check bio data and set parents. Only matrimony admins see this.": "બાયોડેટા તપાસો અને માતા-પિતા નક્કી કરો. ફક્ત મેટ્રિમોની એડમિન આ જુએ છે.",
   // mentoring and matrimony
-  "Our families, generation by generation. Each box shows a person's number (#), name and age; ⚭ is their wife or husband.": "પેઢી દર પેઢી આપણા પરિવારો. દરેક ખાનામાં વ્યક્તિનો નંબર (#), નામ અને ઉંમર છે; ⚭ એટલે પતિ કે પત્ની.",
-  "Students ask; mentors accept and take responsibility.": "વિદ્યાર્થી પૂછે; માર્ગદર્શક સ્વીકારે અને જવાબદારી લે.",
+  "Our families, generation by generation. Each box shows a person's number (#), name and age. Press a name to open their branch.": "પેઢી દર પેઢી આપણા પરિવારો. દરેક ખાનામાં વ્યક્તિનો નંબર (#), નામ અને ઉંમર છે. શાખા ખોલવા નામ દબાવો.",
+  "Anyone can ask, on any topic; mentors accept and take responsibility.": "કોઈ પણ, કોઈ પણ વિષયમાં પૂછી શકે; માર્ગદર્શક સ્વીકારે અને જવાબદારી લે.",
+  "Members who will guide anyone, on studies, careers, business, farming, legal or government work, health and more. Call or WhatsApp them.": "ભણતર, કારકિર્દી, ધંધો, ખેતી, કાયદો કે સરકારી કામ, આરોગ્ય અને વધુમાં કોઈને પણ માર્ગદર્શન આપનાર સભ્યો. ફોન કે WhatsApp કરો.",
+  "Mentors": "માર્ગદર્શકો",
   "For our own families, with privacy first.": "આપણા જ પરિવારો માટે, ગોપનીયતા પહેલાં.",
   "Request sent. You'll see the answer here.": "વિનંતી મોકલાઈ. જવાબ અહીં દેખાશે.",
   "e.g. Choosing a course after 12th": "દા.ત. 12 પછી કયો કોર્સ",

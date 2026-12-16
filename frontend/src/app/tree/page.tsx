@@ -29,6 +29,9 @@ type Node = {
 type Group = { surname: string; surname_en: string; villages: { native: PlaceRef; families: Node[] }[] };
 type Req = { id: string; at: string; text: string; family?: string; parent?: string; household_id?: string; status: string; note?: string };
 
+function people(g: Group): number {
+  return g.villages.reduce((s, v) => s + v.families.reduce((t, f) => t + count(f), 0), 0);
+}
 function count(n: Node): number {
   return 1 + n.spouses.length + n.children.reduce((s, c) => s + count(c), 0) + n.branches.reduce((s, b) => s + count(b), 0);
 }
@@ -37,7 +40,7 @@ function matches(n: Node, q: string): boolean {
   return label(n).includes(q) || n.spouses.some((s) => label(s).includes(q)) || n.children.some((c) => matches(c, q)) || n.branches.some((b) => matches(b, q));
 }
 
-type Ctx = { q: string; manage: boolean; onDrop: (hid: string, parent: Node) => void; onMenu: (n: Node) => void };
+type Ctx = { q: string; manage: boolean; onDrop: (hid: string, parent: Node) => void; onMenu: (n: Node) => void; onOpen: (n: Node) => void; spouses?: boolean };
 
 function PersonBox({ n, ctx, family }: { n: Node; ctx: Ctx; family?: Node }) {
   const [over, setOver] = useState(false);
@@ -52,14 +55,14 @@ function PersonBox({ n, ctx, family }: { n: Node; ctx: Ctx; family?: Node }) {
       } ${hit ? "ring-2 ring-gold-500" : ""} ${over ? "ring-2 ring-maroon-600" : ""}`}
     >
       {n.no != null && <div className="text-[10px] text-muted">#{n.no}</div>}
-      <Link href={`/person/?id=${encodeURIComponent(n.id)}`} className="font-semibold text-maroon-800 hover:underline">
+      <button type="button" onClick={() => ctx.onOpen(n)} className="font-semibold text-maroon-800 hover:underline" title="Open this branch">
         <NameText gu={n.name} en={n.name_en} />
-      </Link>
+      </button>
       <div className="text-[10px] text-muted">
-        {n.late ? "સ્વ. · " : ""}
+        {n.late ? bi("સ્વ. · Late") + " " : ""}
         {n.birth_year ? age(n.birth_year) : ""}
       </div>
-      {n.spouses.map((s) => (
+      {ctx.spouses && n.spouses.map((s) => (
         <div key={s.id} className="mt-1 border-t border-dashed border-gold-300 pt-1">
           <span className="text-maroon-600">⚭ </span>
           <Link href={`/person/?id=${encodeURIComponent(s.id)}`} className="text-maroon-700 hover:underline">
@@ -124,6 +127,8 @@ export default function TreePage() {
   const [menu, setMenu] = useState<Node | null>(null);
   const [asking, setAsking] = useState(false);
   const [reqs, setReqs] = useState<Req[]>([]);
+  const [zoom, setZoom] = useState(1);
+  const [branch, setBranch] = useState<Node | null>(null);
 
   const load = useCallback(() => {
     api<{ tree: Group[]; can_manage: boolean }>("/api/tree")
@@ -168,13 +173,14 @@ export default function TreePage() {
       if (window.confirm(`Put this family under ${parent.name} (#${parent.no})?`)) link({ household_id: hid, parent_pid: parent.id });
     },
     onMenu: setMenu,
+    onOpen: setBranch,
   };
   const open = reqs.filter((r) => r.status === "open");
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <Title gu="પરિવાર વૃક્ષ" en="Clan tree" sub="Our families, generation by generation. Each box shows a person's number (#), name and age; ⚭ is their wife or husband." />
+        <Title gu="પરિવાર વૃક્ષ" en="Clan tree" sub="Our families, generation by generation. Each box shows a person's number (#), name and age. Press a name to open their branch." />
         <Button kind="outline" onClick={() => setAsking(true)}>
           {bi("✎ ફેરફાર સૂચવો · Suggest a change")}
         </Button>
@@ -196,18 +202,26 @@ export default function TreePage() {
         </Card>
       )}
       <Card>
-        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ કે # નંબર શોધો · Find a name or #number" className={inputCls} />
-          <select value={surname} onChange={(e) => setSurname(e.target.value)} className={inputCls}>
-            <option value="">બધી અટક · All surnames</option>
-            {tree.map((g) => (
-              <option key={g.surname} value={g.surname}>
-                {g.surname} · {g.surname_en}
-              </option>
-            ))}
-          </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ કે # નંબર શોધો · Find a name or #number" className={inputCls} />
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          {[{ surname: "", surname_en: "All", n: tree.reduce((s, g) => s + people(g), 0) }, ...tree.map((g) => ({ ...g, n: people(g) }))].map((g) => (
+            <button
+              key={g.surname || "all"}
+              onClick={() => setSurname(g.surname)}
+              className={`rounded-full border px-3 py-1 ${surname === g.surname ? "border-maroon-700 bg-maroon-700 text-white" : "border-gold-300 bg-gold-100/60 text-maroon-800 hover:bg-gold-100"}`}
+            >
+              {g.surname ? bi(`${g.surname} · ${g.surname_en}`) : bi("બધા · All")} <span className="opacity-70">({g.n})</span>
+            </button>
+          ))}
         </div>
       </Card>
+      <div className="sticky top-2 z-10 flex justify-end">
+        <div className="flex items-center gap-1 rounded-full border border-gold-300 bg-white/95 px-2 py-1 text-sm shadow">
+          <button className="rounded-full px-2 font-bold text-maroon-800 hover:bg-gold-100" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(1)))} aria-label="Zoom out">−</button>
+          <button className="min-w-[3.5rem] rounded px-1 text-xs text-muted hover:bg-gold-100" onClick={() => setZoom(1)} title="Reset zoom">{Math.round(zoom * 100)}%</button>
+          <button className="rounded-full px-2 font-bold text-maroon-800 hover:bg-gold-100" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(1)))} aria-label="Zoom in">+</button>
+        </div>
+      </div>
       {notice && <Alert kind="ok">{notice}</Alert>}
       {error && <Alert>{error}</Alert>}
       {shown.map((g) => (
@@ -221,7 +235,7 @@ export default function TreePage() {
               <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gold-700">
                 🛕 <T gu={v.native.name_gu} en={v.native.name_en} />
               </div>
-              <div className="ftree overflow-x-auto pb-3">
+              <div className="ftree overflow-x-auto pb-3" style={{ zoom }}>
                 <ul>
                   {v.families.map((f) => (
                     <TreeNode key={f.id} n={f} ctx={ctx} depth={0} />
@@ -232,6 +246,9 @@ export default function TreePage() {
           ))}
         </Card>
       ))}
+      {branch && (
+        <Branch n={branch} onClose={() => setBranch(null)} onOpen={setBranch} />
+      )}
       {menu && (
         <Modal title="પરિવાર જોડો · Link this family" onClose={() => setMenu(null)}>
           <LinkForm family={menu} onLink={link} />
@@ -341,5 +358,43 @@ function TreeRequest({ r, onDone }: { r: Req; onDone: () => void }) {
       </div>
       {err && <Alert>{err}</Alert>}
     </li>
+  );
+}
+
+/** One person's branch: their wife or husband, children and every generation below, to explore. */
+function Branch({ n, onClose, onOpen }: { n: Node; onClose: () => void; onOpen: (n: Node) => void }) {
+  const [zoom, setZoom] = useState(1);
+  const ctx: Ctx = { q: "", manage: false, onDrop: () => {}, onMenu: () => {}, onOpen, spouses: true };
+  return (
+    <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="flex max-h-[92vh] w-full max-w-5xl flex-col rounded-t-2xl bg-paper p-4 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-gold-300/60 pb-2">
+          <div>
+            <div className="font-serif text-lg font-semibold text-maroon-800">
+              {n.no != null && <span className="mr-1 text-gold-700">#{n.no}</span>}
+              <NameText gu={n.name} en={n.name_en} />
+            </div>
+            <div className="text-xs text-muted">
+              {bi(`${count(n)} લોકો આ શાખામાં · ${count(n)} people in this branch`)}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href={`/person/?id=${encodeURIComponent(n.id)}`} className="rounded-lg border border-maroon-700 px-3 py-1 text-sm font-semibold text-maroon-700 hover:bg-maroon-50">
+              {bi("પ્રોફાઇલ જુઓ · View profile")}
+            </Link>
+            <button className="rounded-full px-2 font-bold text-maroon-800 hover:bg-gold-100" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(1)))} aria-label="Zoom out">−</button>
+            <span className="text-xs text-muted">{Math.round(zoom * 100)}%</span>
+            <button className="rounded-full px-2 font-bold text-maroon-800 hover:bg-gold-100" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(1)))} aria-label="Zoom in">+</button>
+            <button onClick={onClose} className="rounded px-2 text-lg text-muted hover:bg-stone-100" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <p className="mb-2 text-xs text-muted">{bi("કોઈ પણ નામ દબાવી તેની શાખા ખોલો. ⚭ એટલે પતિ કે પત્ની. · Press any name to open their branch. ⚭ is their wife or husband.")}</p>
+        <div className="ftree overflow-auto pb-3" style={{ zoom }}>
+          <ul>
+            <TreeNode n={n} ctx={ctx} depth={-10} />
+          </ul>
+        </div>
+      </div>
+    </div>
   );
 }

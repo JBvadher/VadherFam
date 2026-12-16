@@ -5,6 +5,7 @@ import { api, go, handleAuthError, ROLE_LABEL, token, type Person } from "@/lib/
 import { useRequireMember } from "@/lib/useMember";
 import { Alert, Button, Card, Field, Heading, LinkButton, Modal, Monogram, PasswordInput, Spinner, Title } from "@/components/ui";
 import { showPhone } from "@/lib/format";
+import AdminRequest from "@/components/AdminRequest";
 
 export default function MePage() {
   const { ok, member } = useRequireMember();
@@ -70,6 +71,7 @@ export default function MePage() {
         )}
       </Card>
 
+      <AdminRequest member={member} />
     </div>
   );
 }

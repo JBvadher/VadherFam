@@ -60,8 +60,13 @@ html[data-lang="en"] .title-en {
 .ftree ul {
   position: relative;
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   padding-top: 18px;
+}
+/* the top row is as wide as it needs, so the left side can always be scrolled to */
+.ftree > ul {
+  width: max-content;
+  min-width: 100%;
 }
 .ftree li {
   position: relative;
