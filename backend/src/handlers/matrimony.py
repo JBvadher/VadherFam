@@ -514,7 +514,9 @@ def route_reviewers(event: dict, admin: dict) -> dict:
 
 
 def route_parents(event: dict, admin: dict) -> dict:
-    """Admins: everyone who qualifies for matrimony now, with the parents the site found, so missing ones can be set."""
+    """Matrimony admins: everyone who qualifies for matrimony now, with the parents found, so missing ones can be set."""
+    if not is_reviewer(admin):
+        return common.response(403, {"error": "Only matrimony admins can set parents."})
     d = directory.load()
     by_hand = _set_parents()
     out = []
@@ -529,12 +531,17 @@ def route_parents(event: dict, admin: dict) -> dict:
 
 
 def route_set_parents(event: dict, admin: dict) -> dict:
-    """Admins set a person's father and mother by their numbers (#). An empty list goes back to the guess."""
+    """Matrimony admins set a person's father and mother by their numbers (#). An empty list goes back to the guess.
+    Nobody can make themselves someone's parent (that would open the person's matrimony to them)."""
+    if not is_reviewer(admin):
+        return common.response(403, {"error": "Only matrimony admins can set parents."})
     data = common.body_of(event)
     d = directory.load()
     pid = str(data.get("person_id", ""))
     if pid not in d["people"]:
         return common.response(404, {"error": "Not found."})
+    if pid == admin.get("person_id") or (admin.get("household_id") and d["people"][pid].get("household_id") == admin["household_id"]):
+        return common.response(403, {"error": "You can't set yourself or your own family as parents. Please ask another matrimony admin."})
     nos = [str(x).strip().lstrip("#") for x in (data.get("parent_nos") or []) if str(x).strip()][:2]
     if not nos:
         _t().delete_item(Key={"pk": "matparents", "sk": pid})
@@ -546,8 +553,11 @@ def route_set_parents(event: dict, admin: dict) -> dict:
         qid = q.get("id") if isinstance(q, dict) else q
         if not qid or qid == pid or qid not in d["people"]:
             return common.response(400, {"error": f"No person with number #{n}."})
+        q_hh = (d["people"].get(qid) or {}).get("household_id")
+        if qid == admin.get("person_id") or (admin.get("household_id") and q_hh == admin["household_id"]):
+            return common.response(403, {"error": "You can't set yourself or your own family as parents. Please ask another matrimony admin."})
         ids.append(qid)
     _t().put_item(Item={"pk": "matparents", "sk": pid, "parents": ids, "by": admin["phone"],
                         "at": common.now_utc().isoformat()})
-    common.audit(admin["phone"], "matrimony_parents_set", pid)
+    common.audit(admin["phone"], "matrimony_parents_set", pid, parents=ids)
     return common.response(200, {"ok": True})

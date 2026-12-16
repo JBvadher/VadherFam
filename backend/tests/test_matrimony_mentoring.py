@@ -102,4 +102,12 @@ def test_admin_sets_parents_by_hand(api):
     fam = call(api_mod, "GET", "/api/matrimony/mine", token=other)[1]
     assert fam["visible"] is True and [f["id"] for f in fam["family"]] == ["T-02-01"]
     assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": []}, token=sup)[0] == 200
+    # an ordinary admin can't set parents, and nobody can make themselves a parent
+    adm = _approved(api_mod, sup, "919800000222", "T-01-01")
+    assert call(api_mod, "POST", "/api/admin/role", {"phone": "919800000222", "role": "admin"}, token=sup)[0] == 200
+    adm = call(api_mod, "POST", "/api/auth/password", {"phone": "919800000222", "password": "family-pass-77"})[1]["token"]
+    my_no = call(api_mod, "GET", "/api/person", qs={"id": "T-01-01"}, token=sup)[1]["person"]["no"]
+    assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": [f"#{my_no}"]}, token=adm)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/matrimony-admin", {"phone": "919800000222", "on": True}, token=sup)[0] == 200
+    assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": [f"#{my_no}"]}, token=adm)[0] == 403
     assert call(api_mod, "GET", "/api/matrimony/mine", token=other)[1]["visible"] is False
