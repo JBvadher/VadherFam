@@ -86,3 +86,20 @@ def test_mentoring_request_accept_with_promise_notes_and_close(api):
     assert call(api_mod, "POST", "/api/mentoring/close", {"id": rid, "note": "Got admission"}, token=fam)[1]["item"]["status"] == "closed"
     # someone without a login can't be asked
     assert call(api_mod, "POST", "/api/mentoring/request", {**req, "student_pid": "T-01-01", "mentor_pid": "T-01-02"}, token=sup)[0] in (400, 403)
+
+
+def test_admin_sets_parents_by_hand(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    other = _approved(api_mod, sup, "919800000221", "T-01-02")     # not a parent of T-02-01 by the names
+    assert call(api_mod, "GET", "/api/matrimony/mine", token=other)[1]["visible"] is False
+    rows = call(api_mod, "GET", "/api/admin/matrimony-parents", token=sup)[1]["people"]
+    assert [r["id"] for r in rows] == ["T-02-01"] and rows[0]["parents"] == []
+    assert call(api_mod, "GET", "/api/admin/matrimony-parents", token=other)[0] == 403
+    no = call(api_mod, "GET", "/api/person", qs={"id": "T-01-02"}, token=sup)[1]["person"]["no"]
+    assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": ["#999"]}, token=sup)[0] == 400
+    assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": [f"#{no}"]}, token=sup)[0] == 200
+    fam = call(api_mod, "GET", "/api/matrimony/mine", token=other)[1]
+    assert fam["visible"] is True and [f["id"] for f in fam["family"]] == ["T-02-01"]
+    assert call(api_mod, "POST", "/api/admin/matrimony-parents", {"person_id": "T-02-01", "parent_nos": []}, token=sup)[0] == 200
+    assert call(api_mod, "GET", "/api/matrimony/mine", token=other)[1]["visible"] is False

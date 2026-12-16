@@ -85,6 +85,8 @@ ADMINS = {
     ("GET", "/api/admin/birthdays"): villages.route_birthdays,
     ("POST", "/api/admin/matrimony-admin"): matrimony.route_set_reviewer,
     ("GET", "/api/admin/matrimony-admins"): matrimony.route_reviewers,
+    ("GET", "/api/admin/matrimony-parents"): matrimony.route_parents,
+    ("POST", "/api/admin/matrimony-parents"): matrimony.route_set_parents,
 }
 
 

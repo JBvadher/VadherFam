@@ -69,6 +69,7 @@ export default function MatrimonyPage() {
         <Card>
           <p>{bi("આ વિભાગ ફક્ત અપરણિત યુવક (23+) કે યુવતી (21+) અને તેમના માતા-પિતા માટે છે. તમારી પ્રોફાઇલમાં જન્મતારીખ અને લગ્ન સ્થિતિ સાચી હોય તે તપાસો. · This section is only for an unmarried man (23+) or woman (21+) and their parents. Please check that the date of birth and marital status on the profile are right.")}</p>
         </Card>
+        {isAdmin(member) && <Parents />}
       </div>
     );
 
@@ -120,6 +121,7 @@ export default function MatrimonyPage() {
         </section>
       )}
       {member.role === "superadmin" && <Reviewers />}
+      {isAdmin(member) && <Parents />}
 
       {editing && (
         <Modal title={`બાયોડેટા · Bio data: ${editing.name}`} onClose={() => setEditing(null)}>
@@ -385,6 +387,50 @@ function Reviewers() {
         <Button kind="outline" disabled={!phone.trim()} onClick={() => set(phone, true)}>{bi("ઉમેરો · Add")}</Button>
       </div>
       {err && <Alert>{err}</Alert>}
+    </Card>
+  );
+}
+
+type ParentRow = { id: string; no?: number; name: string; age: number | null; by_hand: boolean; parents: { id: string; no?: number; name: string }[] };
+
+/** Admins: who qualifies now, with the parents the site found. Parents it couldn't find can be set by number. */
+function Parents() {
+  const [rows, setRows] = useState<ParentRow[] | null>(null);
+  const [edit, setEdit] = useState<Record<string, string>>({});
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    api<{ people: ParentRow[] }>("/api/admin/matrimony-parents").then((r) => setRows(r.people)).catch((e) => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const save = (id: string, nos: string[]) =>
+    api("/api/admin/matrimony-parents", { method: "POST", body: { person_id: id, parent_nos: nos } })
+      .then(() => { setEdit({ ...edit, [id]: "" }); load(); })
+      .catch((e) => setErr(e.message));
+  return (
+    <Card>
+      <Heading>{"એડમિન: માતા-પિતા · Admin: parents"}</Heading>
+      <p className="mb-2 text-sm text-muted">{bi("માતા-પિતા જ આ વિભાગ જોઈ શકે છે. સાઇટને ન મળ્યા હોય તો તેમના #નંબર લખો (પિતા, માતા). · Only parents can open this section. If the site didn't find them, type their #numbers (father, mother).")}</p>
+      {err && <Alert>{err}</Alert>}
+      {!rows ? <Spinner /> : (
+        <ul className="divide-y divide-gold-100 text-sm">
+          {rows.map((r) => (
+            <li key={r.id} className="space-y-1 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>#{r.no} {r.name} {r.age ? `· ${r.age}` : ""}</span>
+                <Badge tone={r.parents.length >= 2 ? "green" : r.parents.length ? "gold" : "maroon"}>
+                  {r.parents.length >= 2 ? "બંને મળ્યા · Both found" : r.parents.length ? "એક મળ્યા · One found" : "નથી મળ્યા · None found"}
+                </Badge>
+              </div>
+              <div className="text-muted">{r.parents.map((p) => `#${p.no} ${p.name}`).join(", ") || "—"} {r.by_hand && bi("(એડમિને નક્કી કર્યા) · (set by an admin)")}</div>
+              <div className="flex gap-2">
+                <input className={inputCls} placeholder="#12, #13" value={edit[r.id] ?? ""} onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />
+                <Button kind="outline" disabled={!(edit[r.id] ?? "").trim()} onClick={() => save(r.id, (edit[r.id] ?? "").split(/[,\s]+/).filter(Boolean))}>{bi("સાચવો · Save")}</Button>
+                {r.by_hand && <Button kind="ghost" onClick={() => save(r.id, [])}>{bi("અનુમાન પર પાછા · Back to the guess")}</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
