@@ -31,7 +31,7 @@ export const GUIDES = {
     how: [
       "દરેક ટપકું એક જગ્યા છે; અંદરનો આંકડો ત્યાંના પરિવારો બતાવે છે. · Each dot is a place; the number shows how many families live there.",
       "ટપકા પર ક્લિક કરવાથી ત્યાંના પરિવારો અને લોકો દેખાય છે. · Click a dot to see the families and people there.",
-      "સરનામું ઉમેરવાથી તમારો પરિવાર સાચી જગ્યાએ દેખાય છે. · Adding your address puts your family in the right place.",
+      "નકશો પરિવારને તેના શહેર કે ગામ પર બતાવે છે; ઘરની ચોક્કસ જગ્યા ફક્ત પરિવાર સરનામું બતાવવાનું પસંદ કરે ત્યારે જ. · The map shows each family at its town or village; the exact house only if the family chooses to show its address.",
     ],
   },
   tree: {

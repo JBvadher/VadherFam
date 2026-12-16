@@ -303,6 +303,11 @@ def test_address_lookup_puts_family_on_the_map(api, monkeypatch):
     st, _ = call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "household": {
         "residence_text": "12, Test Society, Test Landmark સામે, આણંદ."}}, token=token)
     assert st == 200
+    # the exact spot stays private until the family chooses to show its address
+    st, out = call(api_mod, "GET", "/api/places", token=token)
+    pt = next(p for p in out["points"] if p["people"] == 2)
+    assert pt["precision"] != "landmark"
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "household": {"show_address": True}}, token=token)[0] == 200
     st, out = call(api_mod, "GET", "/api/places", token=token)
     pt = next(p for p in out["points"] if p["people"] == 2)
     assert (pt["lat"], pt["lng"], pt["precision"]) == (22.55, 72.95, "landmark")

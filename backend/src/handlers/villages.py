@@ -50,7 +50,7 @@ def route_one(event: dict, member: dict) -> dict:
             "household_id": h["id"], "members": len(directory.family_of(d, h["id"])),
             "head_id": (head or {}).get("id"), "head_name": (head or {}).get("full_name"),
             "head_name_en": (head or {}).get("full_name_en"), "surname": (head or {}).get("surname"),
-            "residence": directory.place_label(d, h.get("residence_place_id")), "residence_text": h.get("residence_text"),
+            "residence": directory.place_label(d, h.get("residence_place_id")), "residence_text": h.get("residence_text") if directory.address_visible(h, member) else None,
         })
     families.sort(key=lambda f: (f.get("surname") or "", f.get("head_name") or ""))
     info = _info(pid)

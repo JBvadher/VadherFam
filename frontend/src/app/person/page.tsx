@@ -152,7 +152,8 @@ function PersonView() {
           ))}
         </ul>
         <dl className="mt-4 grid gap-3 border-t border-gold-100 pt-4 text-sm sm:grid-cols-2">
-          <Item label="રહેણાંક · Home address" value={h.residence_text ?? h.residence?.name_gu} />
+          <Item label="શહેર / ગામ · City or village" value={h.residence ? `${h.residence.name_gu}${h.residence.district ? `, ${h.residence.district}` : ""}${h.residence.state ? `, ${h.residence.state}` : ""} · ${h.residence.name_en}${h.residence.district ? `, ${h.residence.district}` : ""}${h.residence.state ? `, ${h.residence.state}` : ""}` : h.city} />
+          {h.residence_text && <Item label="ઘરનું સરનામું · Home address" value={h.residence_text} />}
           <Item
             label="નકશા પર · On the map"
             value={h.location ? `${h.location.label ?? ""}${h.location.precision ? ` (${PRECISION[h.location.precision] ?? h.location.precision})` : ""}` : "not placed yet"}

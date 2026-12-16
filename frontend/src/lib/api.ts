@@ -45,7 +45,7 @@ export type Member = {
 
 export type HideGroup = "contact" | "birth" | "address" | "work" | "education" | "inlaws" | "about";
 
-export type PlaceRef = { id: string; name_gu: string; name_en: string };
+export type PlaceRef = { id: string; name_gu: string; name_en: string; district?: string | null; state?: string | null };
 export type Place = PlaceRef & { people: number; households: number };
 export type MapPoint = { lat: number; lng: number; households: number; people: number; labels: string[]; precision?: string };
 
@@ -84,6 +84,8 @@ export type Person = {
   city?: string;
   country?: string;
   hide_contact?: boolean;
+  show_address?: boolean;
+  show_contact?: boolean;
   hidden?: HideGroup[];
   inlaws_text?: string | null;
   source?: string;
@@ -96,6 +98,7 @@ export type Household = {
   source?: string;
   residence_text?: string;
   hide_phones?: boolean | null;
+  show_address?: boolean | null;
   city?: string;
   note?: string;
   residence?: PlaceRef | null;
