@@ -26,6 +26,15 @@ def test_registers_opt_in_pause_and_elders_seen_by_volunteers_only(api):
     assert call(api_mod, "POST", "/api/registers/checkin", {"person_id": "T-01-01", "note": "x"}, token=other)[0] == 403
     vol = {"kind": "volunteer", "person_id": "T-02-01", "city": "Testpur", "contact": "9800000102", "skills": "Driving"}
     assert call(api_mod, "POST", "/api/registers/save", vol, token=other)[0] == 200
+    # a volunteer sees elders only after an admin approves them
+    assert call(api_mod, "GET", "/api/registers", qs={"kind": "elder"}, token=other)[1]["items"] == []
+    waiting = call(api_mod, "GET", "/api/admin/volunteers", token=sup)[1]["items"]
+    assert [w["person_id"] for w in waiting] == ["T-02-01"]
+    assert call(api_mod, "POST", "/api/admin/volunteers/approve", {"person_id": "T-02-01"}, token=other)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/volunteers/approve", {"person_id": "T-02-01"}, token=sup)[0] == 200
+    # editing the listing keeps the approval
+    assert call(api_mod, "POST", "/api/registers/save", {**vol, "skills": "Driving, cooking"}, token=other)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/volunteers", token=sup)[1]["items"] == []
     assert call(api_mod, "POST", "/api/registers/checkin", {"person_id": "T-01-01", "note": "Visited, all well"}, token=other)[0] == 200
     e = call(api_mod, "GET", "/api/registers", qs={"kind": "elder"}, token=other)[1]["items"][0]
     assert e["checkins"][0]["note"] == "Visited, all well"
@@ -86,3 +95,15 @@ def test_villages_and_birthday_list(api):
     assert b["birthdays"][0]["age"] == 56 and b["anniversaries"][0]["years"] == 31 and "🎂" in b["message"]
     assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"hidden": ["birth"]}}, token=usr)[0] == 200
     assert call(api_mod, "GET", "/api/admin/birthdays", qs={"date": "2026-03-15"}, token=sup)[1]["birthdays"] == []
+
+
+def test_board_review_refuses_a_stale_write(api):
+    api_mod, _ = api
+    from handlers import board
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000131", "T-01-01")
+    pid = call(api_mod, "POST", "/api/board/post", {"kind": "news", "sub": "other", "title": "Stale"}, token=usr)[1]["id"]
+    first, second = board._get(pid), board._get(pid)
+    assert board._save({**first, "status": "approved"}) is True
+    assert board._save({**second, "status": "rejected"}) is False
+    assert board._get(pid)["status"] == "approved"

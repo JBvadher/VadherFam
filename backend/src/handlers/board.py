@@ -9,7 +9,8 @@ from __future__ import annotations
 import os
 import re
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
+from botocore.exceptions import ClientError
 
 from . import common, directory
 
@@ -39,6 +40,22 @@ def _rows(pk: str, newest_first: bool = False) -> list[dict]:
         if "LastEvaluatedKey" not in r:
             return items
         kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+
+
+def _save(row: dict) -> bool:
+    """Write only if nobody changed the post since it was read (two admins at once)."""
+    ver = int(row.get("ver", 0))
+    cond = Attr("ver").not_exists() if ver == 0 else Attr("ver").eq(ver)
+    try:
+        _t().put_item(Item={**row, "ver": ver + 1}, ConditionExpression=cond)
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
+
+
+BUSY = {"error": "Someone else changed this post just now. Please refresh."}
 
 
 def _get(pid: str) -> dict | None:
@@ -133,7 +150,8 @@ def route_remove(event: dict, member: dict) -> dict:
     if row.get("by") != member["phone"] and not common.is_admin(member):
         return common.response(403, {"error": "Only the person who posted it or an admin can take it down."})
     row.update(status="removed", removed_by=member["phone"], removed_at=common.now_utc().isoformat())
-    _t().put_item(Item=row)
+    if not _save(row):
+        return common.response(409, BUSY)
     common.audit(member["phone"], "post_removed", row["sk"])
     return common.response(200, {"ok": True})
 
@@ -176,6 +194,7 @@ def route_review(event: dict, admin: dict) -> dict:
         return common.response(400, {"error": "Bad request."})
     row.update(status="approved" if decision == "approve" else "rejected", review_note=note,
                reviewed_by=admin["phone"], reviewed_at=common.now_utc().isoformat())
-    _t().put_item(Item=row)
+    if not _save(row):
+        return common.response(409, BUSY)
     common.audit(admin["phone"], f"post_{row['status']}", row["sk"])
     return common.response(200, {"status": row["status"]})

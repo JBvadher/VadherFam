@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, handleAuthError, type BoardItem } from "@/lib/api";
+import { api, handleAuthError, type BoardItem, type RegisterItem } from "@/lib/api";
+import { showPhone } from "@/lib/format";
 import { waShare } from "@/lib/format";
 import { bi } from "@/lib/lang";
 import { Alert, Badge, Button, Card, Heading, inputCls } from "./ui";
@@ -96,6 +97,46 @@ export function Greetings() {
           </a>
         </>
       )}
+    </Card>
+  );
+}
+
+/** New volunteers waiting for an admin's call. Approved volunteers can see elders' details. */
+export function WaitingVolunteers({ onCount }: { onCount?: (n: number) => void }) {
+  const [items, setItems] = useState<RegisterItem[]>([]);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    api<{ items: RegisterItem[] }>("/api/admin/volunteers")
+      .then((r) => {
+        setItems(r.items);
+        onCount?.(r.items.length);
+      })
+      .catch(handleAuthError);
+  }, [onCount]);
+  useEffect(load, [load]);
+  if (items.length === 0) return null;
+  const approve = async (person_id: string) => {
+    setErr("");
+    await api("/api/admin/volunteers/approve", { body: { person_id } }).catch((e) => setErr(e.message));
+    load();
+  };
+  return (
+    <Card>
+      <Heading>{`નવા સ્વયંસેવક · New volunteers to check (${items.length})`}</Heading>
+      <p className="mb-2 text-sm text-muted">{bi("મંજૂર થયા પછી તેઓ વડીલોની યાદી જોઈ શકે છે, તેથી પહેલા ફોન કરો. · Once approved they can see the elder care list, so call them first.")}</p>
+      {err && <Alert>{err}</Alert>}
+      <ul className="divide-y divide-gold-100 text-sm">
+        {items.map((v) => (
+          <li key={v.person_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <b>{v.name}</b> · {v.city} · {v.skills} {v.contact ? `· ${showPhone(v.contact)}` : ""}
+            </span>
+            <Button kind="outline" onClick={() => approve(v.person_id)}>
+              {bi("✓ મંજૂર · Approve")}
+            </Button>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

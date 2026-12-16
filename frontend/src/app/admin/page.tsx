@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
-import { Greetings, PendingPosts } from "@/components/AdminCommunity";
+import { Greetings, PendingPosts, WaitingVolunteers } from "@/components/AdminCommunity";
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
@@ -20,6 +20,7 @@ export default function AdminPage() {
   const { ok, member: me } = useRequireMember(ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>("requests");
   const [posts, setPosts] = useState(0);
+  const [vols, setVols] = useState(0);
   useEffect(() => {
     const fromHash = () => window.location.hash === "#greetings" && setTab("greetings");
     fromHash();
@@ -61,10 +62,10 @@ export default function AdminPage() {
   const pending = members.filter((m) => m.role === "pending");
   const open = inbox.filter((f) => f.status === "open");
   const tabs: [Tab, string][] = [
-    ["requests", `Requests (${pending.length + help.length + posts})`],
-    ["members", `Members (${members.length})`],
+    ["requests", `વિનંતીઓ · Requests (${pending.length + help.length + posts + vols})`],
+    ["members", `સભ્યો · Members (${members.length})`],
     ["invite", "Send a form"],
-    ["inbox", `Messages (${open.length})`],
+    ["inbox", `સંદેશા · Messages (${open.length})`],
     ["greetings", "Greetings"],
     ["activity", "Activity"],
   ];
@@ -95,6 +96,7 @@ export default function AdminPage() {
       {tab === "requests" && (
         <div className="space-y-3">
           <PendingPosts onCount={setPosts} />
+          <WaitingVolunteers onCount={setVols} />
           {help.length > 0 && (
             <Card>
               <Heading>Help requests waiting for admins ({help.length})</Heading>

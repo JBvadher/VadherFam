@@ -33,9 +33,10 @@ def _rows(pk: str) -> list[dict]:
 
 
 def is_volunteer(member: dict) -> bool:
+    """An active volunteer whom an admin has approved. Only they (and admins) see elders' details."""
     pid = member.get("person_id")
     row = _t().get_item(Key={"pk": "reg#volunteer", "sk": pid}).get("Item") if pid else None
-    return bool(row and row.get("active"))
+    return bool(row and row.get("active") and row.get("approved_by"))
 
 
 def _may_see(kind: str, member: dict) -> bool:
@@ -46,6 +47,8 @@ def _out(d: dict, row: dict, member: dict, kind: str) -> dict:
     p = d["people"].get(row["sk"]) or {}
     out = {k: row.get(k) for k in ("city", "note", "skills", "subjects", "needs", "blood_group", "last_donated",
                                    "contact_name", "contact", "active", "updated_at")}
+    if kind == "volunteer":
+        out["approved"] = bool(row.get("approved_by"))
     out.update(person_id=row["sk"], name=p.get("full_name"), name_en=p.get("full_name_en"),
                can_edit=directory.can_edit_person(member, p))
     if kind == "elder":
@@ -103,8 +106,11 @@ def route_save(event: dict, member: dict) -> dict:
     contact = common.phone_digits(str(data.get("contact", "")))
     if not contact:
         return common.response(400, {"error": "Please give a number people can call."})
+    old = _t().get_item(Key={"pk": f"reg#{kind}", "sk": pid}).get("Item") or {}
     item = {"pk": f"reg#{kind}", "sk": pid, "contact": contact, "active": data.get("active", True) is not False,
             "updated_at": common.now_utc().isoformat(), "updated_by": member["phone"]}
+    if kind == "volunteer" and old.get("approved_by"):
+        item.update(approved_by=old["approved_by"], approved_at=old.get("approved_at"))
     for k, n in TEXT.items():
         item[k] = str(data.get(k, "")).strip()[:n]
     if not item["city"]:
@@ -152,4 +158,29 @@ def route_checkin(event: dict, member: dict) -> dict:
     _t().put_item(Item={"pk": f"checkin#{pid}", "sk": f"{now}#{member['phone'][-4:]}", "note": note,
                         "by": member["phone"], "by_pid": member.get("person_id")})
     common.audit(member["phone"], "elder_checkin", pid)
+    return common.response(200, {"ok": True})
+
+
+# --- admins --------------------------------------------------------------------------------------
+
+def route_volunteers_waiting(event: dict, admin: dict) -> dict:
+    d = directory.load()
+    out = [_out(d, r, admin, "volunteer") for r in _rows("reg#volunteer") if not r.get("approved_by") and r["sk"] in d["people"]]
+    return common.response(200, {"items": out})
+
+
+def route_approve_volunteer(event: dict, admin: dict) -> dict:
+    """An admin approves a volunteer (after a call), or takes approval away. Approval lets them see elders."""
+    data = common.body_of(event)
+    pid = str(data.get("person_id", ""))
+    row = _t().get_item(Key={"pk": "reg#volunteer", "sk": pid}).get("Item")
+    if not row:
+        return common.response(404, {"error": "Not found."})
+    if data.get("approve") is False:
+        row.pop("approved_by", None)
+        row.pop("approved_at", None)
+    else:
+        row.update(approved_by=admin["phone"], approved_at=common.now_utc().isoformat())
+    _t().put_item(Item=row)
+    common.audit(admin["phone"], "volunteer_approved" if row.get("approved_by") else "volunteer_unapproved", pid)
     return common.response(200, {"ok": True})

@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Card, Field, inputCls, Modal, Spinner, Title } fr
 
 const KINDS: Record<RegisterKind, { gu: string; en: string; sub: string; join: string; empty: string }> = {
   blood: { gu: "રક્તદાતા", en: "Blood donors", sub: "Members who have offered to give blood. Call them directly; please be kind and only call for real need.", join: "+ રક્તદાતા બનો · Offer to donate", empty: "No donors match yet." },
-  volunteer: { gu: "સ્વયંસેવક", en: "Volunteers", sub: "People ready to help in an emergency: driving, hospital visits, paperwork and more.", join: "+ સ્વયંસેવક બનો · Volunteer", empty: "No volunteers listed yet." },
+  volunteer: { gu: "સ્વયંસેવક", en: "Volunteers", sub: "People ready to help in an emergency: driving, hospital visits, paperwork and more. An admin calls each new volunteer; once approved, volunteers can also see the elder care list.", join: "+ સ્વયંસેવક બનો · Volunteer", empty: "No volunteers listed yet." },
   mentor: { gu: "માર્ગદર્શન", en: "Student mentors", sub: "Members who will guide students on studies and careers. Students: call or WhatsApp them.", join: "+ માર્ગદર્શક બનો · Offer to mentor", empty: "No mentors listed yet." },
   elder: { gu: "વડીલ સંભાળ", en: "Elder care", sub: "Elders who would like a regular call or visit. Only volunteers and admins see this list.", join: "+ વડીલ ઉમેરો · Add an elder", empty: "No elders listed yet." },
 };
@@ -101,6 +101,8 @@ function ItemCard({ r, kind, canCheck, onEdit, onChanged }: { r: RegisterItem; k
         </div>
         {kind === "blood" && <span className="rounded-lg bg-maroon-700 px-2 py-1 font-bold text-white">{r.blood_group}</span>}
         {!r.active && <Badge tone="stone">{bi("બંધ · Paused")}</Badge>}
+        {kind === "volunteer" && r.approved && <Badge tone="green">{bi("✓ એડમિન દ્વારા ચકાસાયેલ · Checked by an admin")}</Badge>}
+        {kind === "volunteer" && !r.approved && r.can_edit && <Badge tone="stone">{bi("એડમિનની મંજૂરી બાકી · Waiting for an admin")}</Badge>}
       </div>
       {r.skills && <p className="mt-2 text-sm">{r.skills}</p>}
       {r.subjects && <p className="mt-2 text-sm">{r.subjects}</p>}

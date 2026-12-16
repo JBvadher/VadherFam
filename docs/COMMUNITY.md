@@ -14,7 +14,7 @@ family chose to add it.
 
 - A listing shows the number given in the listing, not the directory's number.
 - "Show on the list" can be unticked to pause a listing; it is then seen only by the family.
-- Volunteers and admins can note a check-in on an elder (date, who, a short note).
+- A new volunteer waits for an admin (Admin → Requests). Only approved, active volunteers and admins see elders, and can note a check-in (date, who, a short note). Editing a listing keeps the approval.
 
 ## Board (`/board?kind=…`, `handlers/board.py`)
 
