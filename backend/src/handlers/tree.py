@@ -68,8 +68,9 @@ def household_tree(data: dict, hid: str) -> tuple[dict | None, dict]:
         return None, {}
     nodes = {p["id"]: _node(p) for p in members}
     by_first = defaultdict(list)
-    for p in members:
-        by_first[_key(directory.link_value(p, "first_name"))].append(p)
+    for p in members:   # printed and current spelling both count, so a fix on either side still matches
+        for k in {_key(directory.link_value(p, "first_name")), _key(p.get("first_name"))}:
+            by_first[k].append(p)
     # the head's own father or mother, when listed, stands above the head
     father = next((p for p in members[1:] if _rel(p) == "father"), None)
     mother = next((p for p in members[1:] if _rel(p) == "mother"), None)

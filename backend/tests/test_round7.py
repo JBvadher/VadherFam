@@ -100,3 +100,14 @@ def test_relations_follow_the_printed_book(api):
     directory._cache.update(at=0, data=None)
     root, _ = tree.household_tree(directory.load(), "T-01")   # the admin's correction now decides the tree
     assert [c["id"] for c in root["children"]] == ["T-01-02"] and root["spouses"] == []
+
+
+def test_admin_spelling_fix_on_both_sides_keeps_the_link(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    for pid, fields in (("T-01-01", {"first_name": "કમાલભાઈ"}), ("T-01-02", {"father_or_husband": "કમાલભાઈ"})):
+        assert call(api_mod, "POST", "/api/person/save", {"person_id": pid, "person": fields}, token=sup)[0] == 200
+    from handlers import directory, tree
+    directory._cache.update(at=0, data=None)
+    root, _ = tree.household_tree(directory.load(), "T-01")
+    assert [s["id"] for s in root["spouses"]] == ["T-01-02"]
