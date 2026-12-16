@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { api, go, isAdmin, isApproved, token } from "@/lib/api";
 import { useMember } from "@/lib/useMember";
 import { bi, LangToggle } from "@/lib/lang";
+import Emblem from "./Emblem";
 
 export default function Nav() {
   const { member } = useMember();
@@ -22,6 +23,7 @@ export default function Nav() {
     ["/search/", "શોધો", "Search"],
     ["/map/", "નકશો", "Map"],
     ["/help/", "મદદ", "Help"],
+    ["/community/", "સમાજ", "Community"],
     ["/me/", "મારી પ્રોફાઇલ", "My profile"],
   ];
   if (isAdmin(member)) links.push(["/admin/", "એડમિન", "Admin"]);
@@ -31,9 +33,7 @@ export default function Nav() {
     <header className="sticky top-0 z-[1000] border-b-2 border-gold-500 bg-maroon-800 text-white shadow-md">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
         <Link href="/" className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-gold-300 bg-maroon-700 font-serif text-xl font-bold text-gold-100">
-            ર
-          </span>
+          <Emblem size={36} />
           <span className="leading-tight">
             <span className="lang-gu block font-serif text-lg font-bold tracking-wide text-gold-100">રાજપૂત નાડોદા પરિવાર</span>
             <span className="lang-en block text-[11px] uppercase tracking-[0.2em] text-gold-300 [html[data-lang=en]_&]:text-sm [html[data-lang=en]_&]:font-bold [html[data-lang=en]_&]:text-gold-100">

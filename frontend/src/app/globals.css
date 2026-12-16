@@ -44,26 +44,14 @@ body {
   background: linear-gradient(90deg, transparent, var(--color-gold-300), transparent);
 }
 
-/* Language toggle (lib/lang.tsx): <html data-lang="gu|en|both"> */
-.lang-en-only {
+/* Language toggle (lib/lang.tsx): <html data-lang="gu|en"> */
+html:not([data-lang="en"]) .lang-en,
+html[data-lang="en"] .lang-gu {
   display: none;
-}
-html[data-lang="gu"] .lang-en,
-html[data-lang="gu"] .lang-sep,
-html[data-lang="en"] .lang-gu,
-html[data-lang="en"] .lang-sep {
-  display: none;
-}
-html[data-lang="en"] .lang-en-only {
-  display: inline;
 }
 html[data-lang="en"] .title-en {
   font-size: 1.875rem;
   line-height: 2.25rem;
   font-weight: 700;
   color: var(--color-maroon-800);
-}
-html[data-lang="gu"] .lang-both,
-html[data-lang="en"] .lang-both {
-  display: none;
 }

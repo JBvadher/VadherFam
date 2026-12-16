@@ -14,7 +14,7 @@ TEXT_LIMITS = {
     "full_name": 120, "full_name_en": 120, "surname": 60, "first_name": 60, "father_or_husband": 120,
     "relation_to_head": 60, "relation_en": 60, "education": 120, "education_detail": 200, "occupation": 160,
     "business_name": 120, "business_details": 400, "work_place": 160, "about": 800, "address_text": 300,
-    "city": 80, "country": 60, "blood_group": 5, "email": 120, "mobile": 20, "whatsapp": 20, "birth_date": 10,
+    "city": 80, "country": 60, "blood_group": 5, "email": 120, "mobile": 20, "whatsapp": 20, "birth_date": 10, "anniversary_date": 10,
     "inlaws_text": 400,
 }
 # details a family can hide from everyone except their own family and admins (see directory.HIDE_GROUPS)
@@ -74,6 +74,8 @@ def clean_person(fields: dict) -> dict:
                 raise Invalid("Unknown blood group.")
             if k == "birth_date" and s and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
                 raise Invalid("Date of birth must look like 1990-05-31.")
+            if k == "anniversary_date" and s and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+                raise Invalid("Wedding anniversary must look like 2015-02-14.")
             if k in ("mobile", "whatsapp") and s and not common.phone_digits(s):
                 raise Invalid("That mobile number doesn't look right.")
             if k == "email" and s and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", s):

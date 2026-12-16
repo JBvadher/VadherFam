@@ -49,6 +49,7 @@ export type Place = PlaceRef & { people: number; households: number };
 export type MapPoint = { lat: number; lng: number; households: number; people: number; labels: string[]; precision?: string };
 
 export type Person = {
+  anniversary_date?: string | null;
   id: string;
   household_id: string;
   member_no?: number;
@@ -168,10 +169,26 @@ export type HelpDetail = HelpSummary & {
   upi_id?: string | null;
   raised_by_name: string;
   approvals: { name: string; note?: string; at: string }[];
-  rejection?: { note: string; at: string } | null;
+  rejection?: { name: string; note: string; at: string } | null;
+  reviewers_short?: number;
   can_manage: boolean;
   can_review: boolean;
   gifts_list: { id: string; at: string; amount: number; name: string; private: boolean; confirmed: boolean; reversed: boolean; mine: boolean; ref?: string | null }[];
   spends: { at: string; amount: number; what: string; by: string }[];
   spent: number;
 };
+
+export type RegisterKind = "blood" | "volunteer" | "mentor" | "elder";
+export type RegisterItem = {
+  person_id: string; name?: string; name_en?: string; city?: string; note?: string; skills?: string; subjects?: string;
+  needs?: string; blood_group?: string; last_donated?: string; contact_name?: string; contact?: string; active: boolean;
+  can_edit: boolean; checkins?: { at: string; by: string; note: string }[];
+};
+export type BoardKind = "news" | "event" | "business" | "job" | "scholarship";
+export type BoardItem = {
+  id: string; kind: BoardKind; sub: string; title: string; body?: string; city?: string; place?: string; time?: string;
+  date?: string; org?: string; trade?: string; how_to_apply?: string; link?: string; contact?: string;
+  status: "pending" | "approved" | "rejected" | "removed"; review_note?: string; created_at: string; by: string;
+  mine: boolean; can_remove: boolean; rsvp?: { yes: number; maybe: number; no: number }; my_rsvp?: string | null;
+};
+export type Village = { place: PlaceRef; households: number; people: number; surnames: string[] };

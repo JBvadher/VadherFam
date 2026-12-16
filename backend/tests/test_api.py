@@ -576,3 +576,39 @@ def test_help_request_two_admins_direct_gifts_open_record(api):
     assert r["confirmed"] == 5000 and r["spent"] == 4000 and r["gifts_list"][0]["mine"]
     assert call(api_mod, "POST", "/api/admin/help/close", {"id": hid}, token=a2)[0] == 200
     assert any(x["id"] == hid and x["status"] == "closed" for x in call(api_mod, "GET", "/api/help", token=other)[1]["requests"])
+
+
+def test_help_request_says_when_too_few_admins_and_hides_reviewer_number(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    ADM = "919800000061"
+    signup(api_mod, ADM, ip="6.6.7.1")
+    assert _role(api_mod, sup, ADM, "admin") == 200
+    a = call(api_mod, "POST", "/api/auth/password", {"phone": ADM, "password": PW})[1]["token"]
+    usr = _approved(api_mod, sup, "919800000062", "T-01-02")
+    body = {"title": "School fees", "story": "Fee receipt seen", "cause": "education",
+            "beneficiary_name": "Test student", "amount_needed": "10,000", "upi_id": "teststudent@okaxis"}
+    hid = call(api_mod, "POST", "/api/help/raise", body, token=usr)[1]["id"]
+    # the super admin and one admin can approve: nobody is short
+    r = call(api_mod, "GET", "/api/help/one", qs={"id": hid}, token=usr)[1]["request"]
+    assert r["reviewers_short"] == 0
+    # a request raised by the only other admin can't reach two approvals
+    hid2 = call(api_mod, "POST", "/api/help/raise", body, token=a)[1]["id"]
+    assert call(api_mod, "GET", "/api/help/one", qs={"id": hid2}, token=a)[1]["request"]["reviewers_short"] == 1
+    # a rejection tells the member who and why, never the admin's number
+    assert call(api_mod, "POST", "/api/admin/help/review", {"id": hid, "decision": "reject", "note": "No papers"}, token=a)[0] == 200
+    rej = call(api_mod, "GET", "/api/help/one", qs={"id": hid}, token=usr)[1]["request"]["rejection"]
+    assert rej["note"] == "No papers" and "phone" not in rej and ADM not in str(rej)
+
+
+def test_help_review_refuses_a_stale_write(api):
+    api_mod, _ = api
+    from handlers import helpreq
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000071", "T-01-02")
+    body = {"title": "Stale test", "story": "x", "cause": "medical", "beneficiary_name": "Test person",
+            "amount_needed": "1000", "upi_id": "stale@okaxis"}
+    hid = call(api_mod, "POST", "/api/help/raise", body, token=usr)[1]["id"]
+    first, second = helpreq._get(hid), helpreq._get(hid)
+    assert helpreq._save({**first, "note_a": 1}) is True
+    assert helpreq._save({**second, "note_b": 1}) is False

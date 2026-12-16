@@ -55,7 +55,6 @@ function PersonView() {
             <h1 className="font-serif text-2xl font-bold text-maroon-800 sm:text-3xl">
               <NameText gu={p.full_name} en={p.full_name_en} />
             </h1>
-            <div className="lang-both text-muted">{p.full_name_en}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {p.relation_to_head && (
                 <Badge tone="stone">

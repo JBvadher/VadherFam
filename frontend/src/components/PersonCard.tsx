@@ -29,7 +29,6 @@ export default function PersonCard({ p }: { p: Person }) {
               </span>
             )}
           </div>
-          <div className="lang-both text-sm text-muted">{p.full_name_en}</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {p.relation_to_head && (
               <Badge tone="stone">

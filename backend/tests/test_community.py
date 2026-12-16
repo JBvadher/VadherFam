@@ -1,0 +1,88 @@
+"""Community registers, the board, village pages and the birthday list (invented test data only)."""
+from test_api import _approved, admin_token, api, call  # noqa: F401  (api is a fixture)
+
+
+def test_registers_opt_in_pause_and_elders_seen_by_volunteers_only(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    dad = _approved(api_mod, sup, "919800000101", "T-01-01")
+    other = _approved(api_mod, sup, "919800000102", "T-02-01")
+    donor = {"kind": "blood", "person_id": "T-01-02", "blood_group": "O+", "city": "Testpur", "contact": "9800000101"}
+    # only the family (or an admin) can list someone
+    assert call(api_mod, "POST", "/api/registers/save", donor, token=other)[0] == 403
+    assert call(api_mod, "POST", "/api/registers/save", {**donor, "blood_group": "Z"}, token=dad)[0] == 400
+    assert call(api_mod, "POST", "/api/registers/save", donor, token=dad)[0] == 200
+    items = call(api_mod, "GET", "/api/registers", qs={"kind": "blood", "blood_group": "O+"}, token=other)[1]["items"]
+    assert [i["person_id"] for i in items] == ["T-01-02"] and items[0]["contact"] == "919800000101"
+    assert call(api_mod, "GET", "/api/registers", qs={"kind": "blood", "blood_group": "A+"}, token=other)[1]["items"] == []
+    # paused: hidden from others, still visible to the family
+    assert call(api_mod, "POST", "/api/registers/save", {**donor, "active": False}, token=dad)[0] == 200
+    assert call(api_mod, "GET", "/api/registers", qs={"kind": "blood"}, token=other)[1]["items"] == []
+    assert len(call(api_mod, "GET", "/api/registers", qs={"kind": "blood"}, token=dad)[1]["items"]) == 1
+    # elders: not for ordinary members; volunteers see them and note check-ins
+    elder = {"kind": "elder", "person_id": "T-01-01", "city": "Testpur", "contact": "9800000101", "needs": "Lives alone"}
+    assert call(api_mod, "POST", "/api/registers/save", elder, token=dad)[0] == 200
+    assert call(api_mod, "GET", "/api/registers", qs={"kind": "elder"}, token=other)[1]["items"] == []
+    assert call(api_mod, "POST", "/api/registers/checkin", {"person_id": "T-01-01", "note": "x"}, token=other)[0] == 403
+    vol = {"kind": "volunteer", "person_id": "T-02-01", "city": "Testpur", "contact": "9800000102", "skills": "Driving"}
+    assert call(api_mod, "POST", "/api/registers/save", vol, token=other)[0] == 200
+    assert call(api_mod, "POST", "/api/registers/checkin", {"person_id": "T-01-01", "note": "Visited, all well"}, token=other)[0] == 200
+    e = call(api_mod, "GET", "/api/registers", qs={"kind": "elder"}, token=other)[1]["items"][0]
+    assert e["checkins"][0]["note"] == "Visited, all well"
+    assert call(api_mod, "POST", "/api/registers/remove", {"kind": "elder", "person_id": "T-01-01"}, token=other)[0] == 404
+    assert call(api_mod, "POST", "/api/registers/remove", {"kind": "elder", "person_id": "T-01-01"}, token=dad)[0] == 200
+
+
+def test_board_needs_approval_rsvp_and_take_down(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000111", "T-01-01")
+    other = _approved(api_mod, sup, "919800000112", "T-02-01")
+    ev = {"kind": "event", "sub": "meeting", "title": "Samaj meeting", "date": "2099-01-26", "place": "Test hall"}
+    assert call(api_mod, "POST", "/api/board/post", {**ev, "date": ""}, token=usr)[0] == 400
+    assert call(api_mod, "POST", "/api/board/post", {**ev, "link": "http://x.test"}, token=usr)[0] == 400
+    st, out = call(api_mod, "POST", "/api/board/post", ev, token=usr)
+    assert st == 200 and out["status"] == "pending"
+    pid = out["id"]
+    # waiting: the poster sees it, others don't, and nobody can RSVP yet
+    assert len(call(api_mod, "GET", "/api/board", qs={"kind": "event"}, token=usr)[1]["items"]) == 1
+    assert call(api_mod, "GET", "/api/board", qs={"kind": "event"}, token=other)[1]["items"] == []
+    assert call(api_mod, "POST", "/api/board/rsvp", {"id": pid, "status": "yes"}, token=other)[0] == 404
+    assert call(api_mod, "POST", "/api/admin/board/review", {"id": pid, "decision": "approve"}, token=usr)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/board/review", {"id": pid, "decision": "approve"}, token=sup)[0] == 200
+    r = call(api_mod, "POST", "/api/board/rsvp", {"id": pid, "status": "yes", "people": 3}, token=other)[1]["item"]
+    assert r["rsvp"]["yes"] == 3 and r["my_rsvp"] == "yes"
+    # only the poster or an admin can take it down
+    assert call(api_mod, "POST", "/api/board/remove", {"id": pid}, token=other)[0] == 403
+    assert call(api_mod, "POST", "/api/board/remove", {"id": pid}, token=usr)[0] == 200
+    assert call(api_mod, "GET", "/api/board", qs={"kind": "event"}, token=other)[1]["items"] == []
+    # a business needs a way to reach it; an admin's own post shows straight away
+    biz = {"kind": "business", "sub": "shop", "title": "Test hardware", "trade": "Hardware", "city": "Testpur"}
+    assert call(api_mod, "POST", "/api/board/post", biz, token=sup)[0] == 400
+    assert call(api_mod, "POST", "/api/board/post", {**biz, "contact": "9800000111"}, token=sup)[1]["status"] == "approved"
+    assert len(call(api_mod, "GET", "/api/board", qs={"kind": "business", "q": "hardware"}, token=other)[1]["items"]) == 1
+    # rejections need a reason
+    pid2 = call(api_mod, "POST", "/api/board/post", {"kind": "news", "sub": "birth", "title": "Baby boy"}, token=usr)[1]["id"]
+    assert call(api_mod, "POST", "/api/admin/board/review", {"id": pid2, "decision": "reject"}, token=sup)[0] == 400
+    assert call(api_mod, "POST", "/api/admin/board/review", {"id": pid2, "decision": "reject", "note": "Duplicate"}, token=sup)[0] == 200
+
+
+def test_villages_and_birthday_list(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000121", "T-01-01")
+    vs = call(api_mod, "GET", "/api/villages", token=usr)[1]["villages"]
+    assert vs and vs[0]["households"] == 2 and vs[0]["people"] == 3
+    vid = vs[0]["place"]["id"]
+    assert call(api_mod, "POST", "/api/admin/village", {"id": vid, "temple": "Test temple"}, token=usr)[0] == 403
+    assert call(api_mod, "POST", "/api/admin/village", {"id": vid, "temple": "Test temple"}, token=sup)[0] == 200
+    one = call(api_mod, "GET", "/api/village", qs={"id": vid}, token=usr)[1]
+    assert one["info"]["temple"] == "Test temple" and len(one["families"]) == 2 and not one["can_edit"]
+    # birthdays come from dates the family entered; hidden birth details stay out
+    me = {"birth_date": "1970-03-15", "anniversary_date": "1995-03-15"}
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": me}, token=usr)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/birthdays", qs={"date": "2026-03-15"}, token=usr)[0] == 403
+    b = call(api_mod, "GET", "/api/admin/birthdays", qs={"date": "2026-03-15"}, token=sup)[1]
+    assert b["birthdays"][0]["age"] == 56 and b["anniversaries"][0]["years"] == 31 and "🎂" in b["message"]
+    assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"hidden": ["birth"]}}, token=usr)[0] == 200
+    assert call(api_mod, "GET", "/api/admin/birthdays", qs={"date": "2026-03-15"}, token=sup)[1]["birthdays"] == []

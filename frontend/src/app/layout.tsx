@@ -9,6 +9,7 @@ import "./globals.css";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { LANG_KEY } from "@/lib/langKey";
+import { LangDom } from "@/lib/lang";
 
 
 const api = process.env.NEXT_PUBLIC_API_URL || "";
@@ -25,7 +26,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#8f1d0e" };
 
 // Set the chosen language before the page paints, so it doesn't flicker (see lib/lang.tsx).
-const langScript = `try{document.documentElement.dataset.lang=localStorage.getItem("${LANG_KEY}")||"both"}catch(e){document.documentElement.dataset.lang="both"}`;
+// Only "gu" or "en"; an old saved "both" becomes Gujarati.
+const langScript = `try{document.documentElement.dataset.lang=localStorage.getItem("${LANG_KEY}")==="en"?"en":"gu"}catch(e){document.documentElement.dataset.lang="gu"}`;
 
 // Limits what the page may load or talk to (the site is static, so this is set here rather than as a header).
 const csp = [
@@ -43,7 +45,7 @@ const csp = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="gu" data-lang="both" suppressHydrationWarning>
+    <html lang="gu" data-lang="gu" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: langScript }} />
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={csp} />}
@@ -52,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav />
         <main className="mx-auto max-w-5xl px-4 pb-20 pt-6">{children}</main>
         <Footer />
+        <LangDom />
       </body>
     </html>
   );

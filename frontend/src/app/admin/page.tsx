@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
+import { Greetings, PendingPosts } from "@/components/AdminCommunity";
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
@@ -13,11 +14,18 @@ import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Spinn
 
 type Event = { at: string; phone: string; name?: string; action: string; target?: string; detail?: string };
 type Feedback = { id: string; at: string; kind: string; text: string; phone: string; person_id?: string | null; person_name?: string | null; status: string };
-type Tab = "requests" | "members" | "invite" | "inbox" | "activity";
+type Tab = "requests" | "members" | "invite" | "inbox" | "activity" | "greetings";
 
 export default function AdminPage() {
   const { ok, member: me } = useRequireMember(ADMIN_ROLES);
   const [tab, setTab] = useState<Tab>("requests");
+  const [posts, setPosts] = useState(0);
+  useEffect(() => {
+    const fromHash = () => window.location.hash === "#greetings" && setTab("greetings");
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [inbox, setInbox] = useState<Feedback[]>([]);
   const [help, setHelp] = useState<HelpSummary[]>([]);
@@ -53,10 +61,11 @@ export default function AdminPage() {
   const pending = members.filter((m) => m.role === "pending");
   const open = inbox.filter((f) => f.status === "open");
   const tabs: [Tab, string][] = [
-    ["requests", `Requests (${pending.length + help.length})`],
+    ["requests", `Requests (${pending.length + help.length + posts})`],
     ["members", `Members (${members.length})`],
     ["invite", "Send a form"],
     ["inbox", `Messages (${open.length})`],
+    ["greetings", "Greetings"],
     ["activity", "Activity"],
   ];
   async function done(id: string) {
@@ -85,6 +94,7 @@ export default function AdminPage() {
 
       {tab === "requests" && (
         <div className="space-y-3">
+          <PendingPosts onCount={setPosts} />
           {help.length > 0 && (
             <Card>
               <Heading>Help requests waiting for admins ({help.length})</Heading>
@@ -168,6 +178,8 @@ export default function AdminPage() {
           </ul>
         </Card>
       )}
+
+      {tab === "greetings" && <Greetings />}
 
       {tab === "activity" && <Activity />}
     </div>
