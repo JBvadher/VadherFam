@@ -69,7 +69,6 @@ export default function MatrimonyPage() {
         <Card>
           <p>{bi("આ વિભાગ ફક્ત અપરણિત યુવક (23+) કે યુવતી (21+) અને તેમના માતા-પિતા માટે છે. તમારી પ્રોફાઇલમાં જન્મતારીખ અને લગ્ન સ્થિતિ સાચી હોય તે તપાસો. · This section is only for an unmarried man (23+) or woman (21+) and their parents. Please check that the date of birth and marital status on the profile are right.")}</p>
         </Card>
-        {isAdmin(member) && <Parents />}
       </div>
     );
 
@@ -121,7 +120,7 @@ export default function MatrimonyPage() {
         </section>
       )}
       {member.role === "superadmin" && <Reviewers />}
-      {isAdmin(member) && <Parents />}
+      {d.reviewer && <Parents />}
 
       {editing && (
         <Modal title={`બાયોડેટા · Bio data: ${editing.name}`} onClose={() => setEditing(null)}>
@@ -404,12 +403,12 @@ function Parents() {
   useEffect(load, [load]);
   const save = (id: string, nos: string[]) =>
     api("/api/admin/matrimony-parents", { method: "POST", body: { person_id: id, parent_nos: nos } })
-      .then(() => { setEdit({ ...edit, [id]: "" }); load(); })
+      .then(() => { const e = { ...edit }; delete e[id]; setEdit(e); load(); })
       .catch((e) => setErr(e.message));
   return (
     <Card>
       <Heading>{"એડમિન: માતા-પિતા · Admin: parents"}</Heading>
-      <p className="mb-2 text-sm text-muted">{bi("માતા-પિતા જ આ વિભાગ જોઈ શકે છે. સાઇટને ન મળ્યા હોય તો તેમના #નંબર લખો (પિતા, માતા). · Only parents can open this section. If the site didn't find them, type their #numbers (father, mother).")}</p>
+      <p className="mb-2 text-sm text-muted">{bi("માતા-પિતા જ આ વિભાગ જોઈ શકે છે. સાઇટને ન મળ્યા હોય તો બંનેના #નંબર લખો (પિતા, માતા); જે લખશો તે જૂની વિગતને બદલશે. · Only parents can open this section. If the site didn't find them, type both #numbers (father, mother); what you save replaces the old entry.")}</p>
       {err && <Alert>{err}</Alert>}
       {!rows ? <Spinner /> : (
         <ul className="divide-y divide-gold-100 text-sm">
@@ -423,8 +422,8 @@ function Parents() {
               </div>
               <div className="text-muted">{r.parents.map((p) => `#${p.no} ${p.name}`).join(", ") || "—"} {r.by_hand && bi("(એડમિને નક્કી કર્યા) · (set by an admin)")}</div>
               <div className="flex gap-2">
-                <input className={inputCls} placeholder="#12, #13" value={edit[r.id] ?? ""} onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />
-                <Button kind="outline" disabled={!(edit[r.id] ?? "").trim()} onClick={() => save(r.id, (edit[r.id] ?? "").split(/[,\s]+/).filter(Boolean))}>{bi("સાચવો · Save")}</Button>
+                <input className={inputCls} placeholder="#12, #13" value={edit[r.id] ?? r.parents.map((p) => `#${p.no}`).join(", ")} onChange={(e) => setEdit({ ...edit, [r.id]: e.target.value })} />
+                <Button kind="outline" disabled={edit[r.id] === undefined || !edit[r.id].trim()} onClick={() => save(r.id, edit[r.id].split(/[,\s]+/).filter(Boolean))}>{bi("સાચવો · Save")}</Button>
                 {r.by_hand && <Button kind="ghost" onClick={() => save(r.id, [])}>{bi("અનુમાન પર પાછા · Back to the guess")}</Button>}
               </div>
             </li>
