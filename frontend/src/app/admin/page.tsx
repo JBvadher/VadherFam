@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ADMIN_ROLES, api, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type Member, type Role } from "@/lib/api";
-import { Greetings, PendingPosts, WaitingVolunteers } from "@/components/AdminCommunity";
+import { BusinessSuggestions, Greetings, PendingPosts, WaitingVolunteers } from "@/components/AdminCommunity";
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
@@ -14,7 +14,7 @@ import { Alert, Badge, Button, Card, Field, Heading, inputCls, LinkButton, Spinn
 
 type Event = { at: string; phone: string; name?: string; action: string; target?: string; detail?: string };
 type Feedback = { id: string; at: string; kind: string; text: string; phone: string; person_id?: string | null; person_name?: string | null; status: string };
-type Tab = "requests" | "members" | "invite" | "inbox" | "activity" | "greetings";
+type Tab = "requests" | "members" | "invite" | "inbox" | "activity" | "greetings" | "business";
 
 export default function AdminPage() {
   const { ok, member: me } = useRequireMember(ADMIN_ROLES);
@@ -67,6 +67,7 @@ export default function AdminPage() {
     ["invite", "Send a form"],
     ["inbox", `સંદેશા · Messages (${open.length})`],
     ["greetings", "Greetings"],
+    ["business", "વ્યવસાય · Businesses"],
     ["activity", "Activity"],
   ];
   async function done(id: string) {
@@ -182,6 +183,8 @@ export default function AdminPage() {
       )}
 
       {tab === "greetings" && <Greetings />}
+
+      {tab === "business" && <BusinessSuggestions />}
 
       {tab === "activity" && <Activity />}
     </div>

@@ -101,7 +101,8 @@ function ItemCard({ r, kind, canCheck, onEdit, onChanged }: { r: RegisterItem; k
         </div>
         {kind === "blood" && <span className="rounded-lg bg-maroon-700 px-2 py-1 font-bold text-white">{r.blood_group}</span>}
         {!r.active && <Badge tone="stone">{bi("બંધ · Paused")}</Badge>}
-        {kind === "volunteer" && r.approved && <Badge tone="green">{bi("✓ એડમિન દ્વારા ચકાસાયેલ · Checked by an admin")}</Badge>}
+        {r.admin && <Badge tone="maroon">{bi("એડમિન · Admin")}</Badge>}
+        {kind === "volunteer" && r.approved && !r.admin && <Badge tone="green">{bi("✓ એડમિન દ્વારા ચકાસાયેલ · Checked by an admin")}</Badge>}
         {kind === "volunteer" && !r.approved && r.can_edit && <Badge tone="stone">{bi("એડમિનની મંજૂરી બાકી · Waiting for an admin")}</Badge>}
       </div>
       {r.skills && <p className="mt-2 text-sm">{r.skills}</p>}

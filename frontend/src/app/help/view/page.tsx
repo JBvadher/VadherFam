@@ -75,7 +75,7 @@ function View() {
         </Alert>
       )}
 
-      {r.status === "approved" && r.upi_id && <Give r={r} qr={qr} onGive={(b) => act("/api/help/give", b)} />}
+      {r.status === "approved" && <Give r={r} qr={qr} onGive={(b) => act("/api/help/give", b)} />}
 
       {r.can_review && <Review onReview={(b) => act("/api/admin/help/review", b)} approvals={r.approvals.length} />}
 
@@ -163,7 +163,8 @@ function Give({ r, qr, onGive }: { r: HelpDetail; qr: string; onGive: (b: object
   return (
     <Card>
       <Heading>મદદ કરો · Give</Heading>
-      <div className="grid gap-5 sm:grid-cols-[auto_1fr]">
+      <div className="grid gap-5">
+        {r.upi_id && (
         <div className="text-center">
           {qr && <img src={qr} alt="UPI QR code" width={180} height={180} className="mx-auto rounded-lg border border-gold-300" />}
           <div className="mt-1 font-mono text-sm">{r.upi_id}</div>
@@ -171,11 +172,12 @@ function Give({ r, qr, onGive }: { r: HelpDetail; qr: string; onGive: (b: object
             Pay with a UPI app
           </a>
         </div>
+        )}
         <div className="space-y-3 text-sm">
           <p>
-            1. Pay <b>{r.beneficiary_name}</b> directly from your UPI app (scan the code or use the button). The money goes straight to the family.
+            {bi("1. કેવી રીતે આપવું તે એડમિન જણાવશે; પૈસા સીધા પરિવારને જાય છે, આ સાઇટ દ્વારા ક્યારેય નહીં. · 1. The admins will tell you how to give; money goes straight to the family, never through this site.")}
           </p>
-          <p>2. Then record it here so everyone can see the total. The family confirms when it arrives.</p>
+          <p>{bi("2. આપ્યા પછી અહીં નોંધો, જેથી બધા કુલ રકમ જોઈ શકે. પૈસા મળે ત્યારે પરિવાર ખાતરી કરે છે. · 2. After you give, record it here so everyone can see the total. The family confirms when it arrives.")}</p>
           {done ? (
             <Alert kind="ok">{bi("આભાર! · Thank you! Your gift is on the record.")}</Alert>
           ) : (
@@ -189,7 +191,7 @@ function Give({ r, qr, onGive }: { r: HelpDetail; qr: string; onGive: (b: object
               <Field label="રકમ (₹) · Amount (₹)">
                 <input value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} inputMode="numeric" required />
               </Field>
-              <Field label="UPI ref no. (optional)" hint="Helps the family match it.">
+              <Field label="સંદર્ભ નં. · Reference no. (optional)" hint="Helps the family match it.">
                 <input value={ref} onChange={(e) => setRef(e.target.value)} className={inputCls} />
               </Field>
               <label className="flex items-center gap-2 sm:col-span-2">
@@ -212,7 +214,7 @@ function Review({ onReview, approvals }: { onReview: (b: object) => Promise<bool
     <Card>
       <Heading>એડમિન તપાસ · Admin check</Heading>
       <p className="mb-2 text-sm text-muted">
-        Call the family, check the papers and the UPI ID. Approved by {approvals} so far; it opens when two admins approve.
+        Call the family and check the papers. Approved by {approvals} so far; it opens when two admins approve.
       </p>
       <Field label="What did you check? / Reason if not approving">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} />

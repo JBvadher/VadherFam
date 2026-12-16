@@ -35,7 +35,7 @@ export default function Home() {
         <p className="font-serif text-sm tracking-widest text-gold-700">॥ જય માતાજી ॥</p>
         <h1 className="lang-gu mt-1 block font-serif text-3xl font-bold text-maroon-800 sm:text-4xl">રાજપૂત નાડોદા પરિવાર</h1>
         <p className="lang-en title-en font-serif text-gold-700">Rajput Nadoda Parivar</p>
-        <p className="text-sm text-muted">{bi("સદ્ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
+        <p className="text-sm text-muted">{bi("સદ્‌ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
       </div>
 
       <Card>

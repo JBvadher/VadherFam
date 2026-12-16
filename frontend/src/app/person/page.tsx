@@ -67,6 +67,11 @@ function PersonView() {
           </div>
           <div className="flex flex-wrap gap-2">
             {p.can_edit && <LinkButton href={`/edit/?id=${p.id}`}>✎ વિગતો બદલો · Edit</LinkButton>}
+            {member?.person_id === p.id && (
+              <LinkButton href="/me/" kind="outline">
+                ⚙ ખાતું અને પાસવર્ડ · Account and password
+              </LinkButton>
+            )}
             {admin && <InviteButton personId={p.id} name={p.full_name} />}
           </div>
         </div>

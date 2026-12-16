@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Card, Field, inputCls, Spinner, Title } from "@/c
 
 export default function NewHelp() {
   const { ok } = useRequireMember();
-  const [v, setV] = useState({ title: "", cause: "", story: "", beneficiary_name: "", amount_needed: "", deadline: "", upi_id: "" });
+  const [v, setV] = useState({ title: "", cause: "", story: "", beneficiary_name: "", amount_needed: "", deadline: "" });
   const [pick, setPick] = useState<{ id: string; full_name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,11 +77,6 @@ export default function NewHelp() {
           <Field label="ક્યાં સુધી · Needed by (optional)">
             <input type="date" value={v.deadline} onChange={set("deadline")} className={inputCls} />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label="પરિવારનું UPI ID · Family's UPI ID" hint="Gifts go straight to this account, never through the site. Admins check it with the family on a call.">
-              <input value={v.upi_id} onChange={set("upi_id")} className={inputCls} required placeholder="name@okaxis" autoCapitalize="none" />
-            </Field>
-          </div>
           {error && (
             <div className="sm:col-span-2">
               <Alert>{error}</Alert>

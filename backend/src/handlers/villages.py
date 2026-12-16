@@ -78,15 +78,16 @@ def _same_day(value: str | None, day: date) -> bool:
     return bool(value) and len(value) == 10 and value[5:] == day.strftime("%m-%d")
 
 
-def route_birthdays(event: dict, admin: dict) -> dict:
-    """Birthdays and wedding anniversaries on a day (default today in India), from dates members entered.
-    People who hid their birth details are left out, because this list is meant to be shared."""
-    raw = common.query_of(event).get("date", "")
+def _day(raw: str) -> date | None:
     try:
-        day = date.fromisoformat(raw) if raw else datetime.now(IST).date()
+        return date.fromisoformat(raw) if raw else datetime.now(IST).date()
     except ValueError:
-        return common.response(400, {"error": "Bad date."})
-    d = directory.load()
+        return None
+
+
+def _lists(d: dict, day: date) -> tuple[list[dict], list[dict]]:
+    """Birthdays and wedding anniversaries on a day, from dates members entered. People who hid their
+    birth details are left out, because these lists are shown to everyone and shared."""
     birthdays, anniversaries = [], []
     for p in d["people"].values():
         if p.get("is_deceased") or "birth" in directory.hidden_groups(p):
@@ -96,6 +97,29 @@ def route_birthdays(event: dict, admin: dict) -> dict:
             birthdays.append({**row, "age": day.year - int(p["birth_date"][:4])})
         if _same_day(p.get("anniversary_date"), day):
             anniversaries.append({**row, "years": day.year - int(p["anniversary_date"][:4])})
+    return birthdays, anniversaries
+
+
+def route_birthdays_today(event: dict, member: dict) -> dict:
+    """For every member: today's (or another day's) birthdays and anniversaries, with the person's own
+    number for wishes when they show it."""
+    day = _day(common.query_of(event).get("date", ""))
+    if not day:
+        return common.response(400, {"error": "Bad date."})
+    d = directory.load()
+    birthdays, anniversaries = _lists(d, day)
+    for row in birthdays + anniversaries:
+        p = d["people"].get(row["id"]) or {}
+        row["mobile"] = None if "contact" in directory.hidden_groups(p) else (p.get("whatsapp") or p.get("mobile") or None)
+    return common.response(200, {"date": day.isoformat(), "birthdays": birthdays, "anniversaries": anniversaries})
+
+
+def route_birthdays(event: dict, admin: dict) -> dict:
+    """For admins: the same lists with a message ready to share in the community's WhatsApp groups."""
+    day = _day(common.query_of(event).get("date", ""))
+    if not day:
+        return common.response(400, {"error": "Bad date."})
+    birthdays, anniversaries = _lists(directory.load(), day)
     lines = [f"🌸 {day.strftime('%d-%m-%Y')} · રાજપૂત નાડોદા પરિવાર"]
     if birthdays:
         lines += ["", "🎂 જન્મદિવસની શુભેચ્છા · Happy birthday"] + [f"• {b['name']}" for b in birthdays]
