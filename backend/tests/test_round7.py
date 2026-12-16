@@ -63,3 +63,18 @@ def test_admin_request_goes_to_the_admin_inbox(api):
     assert call(api_mod, "POST", "/api/feedback", {"kind": "admin_request", "text": "I can give two hours a week"}, token=tok)[0] == 200
     items = call(api_mod, "GET", "/api/admin/feedback", token=sup)[1]["items"]
     assert any(i["kind"] == "admin_request" for i in items)
+
+
+def test_english_surname_joins_the_gujarati_clan(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    tok = _approved(api_mod, sup, "919800000309", "T-02-01")
+    st, out = call(api_mod, "POST", "/api/person/save", {"household_id": "T-02", "person": {
+        "full_name": "Vadher Testbhai Jaybhai", "relation_en": "Son", "gender": "M"}}, token=tok)
+    assert st == 200, out
+    from handlers import directory
+    directory._cache.update(at=0, data=None)
+    p = directory.load()["people"][out["person"]["id"]]
+    assert p["surname"] == "વાઢેર"
+    clans = call(api_mod, "GET", "/api/overview", token=tok)[1]["surnames"]
+    assert "Vadher" not in clans

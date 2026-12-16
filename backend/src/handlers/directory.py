@@ -40,6 +40,9 @@ def _apply(base: dict, edit: dict | None) -> dict:
     return out
 
 
+MAX_RESULTS = 1000   # a whole village fits; the page shows them in steps
+
+
 def _fill_name_parts(p: dict) -> None:
     """People added on the website type one full name ("surname own-name father's-name", the Gujarati order), so
     they group under the right clan in the tree and search without anyone filling in the parts."""
@@ -52,6 +55,21 @@ def _fill_name_parts(p: dict) -> None:
         p["first_name"] = words[1]
     if not p.get("father_or_husband") and len(words) >= 3:
         p["father_or_husband"] = words[2]
+
+
+def _match_latin_surnames(data: dict) -> None:
+    """A surname typed in English ("Vadher") joins the clan already written in Gujarati ("વાઢેર"), so the tree,
+    filters and the matrimony same-family check see one clan, not two."""
+    gu = {}
+    for p in data["people"].values():
+        sn = p.get("surname") or ""
+        if sn and not sn.isascii():
+            gu.setdefault(loose_key(to_latin(sn)), sn)
+    for p in data["people"].values():
+        sn = p.get("surname") or ""
+        if sn and sn.isascii() and loose_key(sn) in gu:
+            p["surname"] = gu[loose_key(sn)]
+            p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
 
 
 def load(force: bool = False) -> dict:
@@ -99,6 +117,7 @@ def load(force: bool = False) -> dict:
         _fill_name_parts(p)
         p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
         data["people"][pid] = p
+    _match_latin_surnames(data)
     nums = person_numbers(base_p)
     for pid, p in data["people"].items():
         p["no"] = nums.get(pid)
@@ -404,7 +423,7 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
                 continue
         out.append(p)
     out.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 99)))
-    return [person_out(data, p, viewer) for p in out[:200]], term
+    return [person_out(data, p, viewer) for p in out[:MAX_RESULTS]], term
 
 
 # --- routes --------------------------------------------------------------------------------------

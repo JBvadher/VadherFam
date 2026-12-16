@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
-import { MARITAL, WORK_TYPES } from "@/lib/format";
+import { MARITAL } from "@/lib/format";
 import { useRequireMember } from "@/lib/useMember";
 import PersonCard from "@/components/PersonCard";
 import { Alert, Card, inputCls, Spinner } from "@/components/ui";
@@ -28,6 +28,7 @@ function Search() {
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
   const [allTerms, setAllTerms] = useState(false);
+  const [shown, setShown] = useState(100);
 
   useEffect(() => {
     if (ok) api<Overview>("/api/overview").then(setOverview).catch(handleAuthError);
@@ -37,6 +38,7 @@ function Search() {
     const query = Object.fromEntries(FILTER_KEYS.filter((k) => f[k]).map((k) => [k, f[k]]));
     if (!ok || !Object.keys(query).length) return;
     setResult(null);
+    setShown(100);
     setError("");
     api<Result>("/api/search", { query })
       .then(setResult)
@@ -136,10 +138,6 @@ function Search() {
               <option value="">લગ્ન સ્થિતિ: બધા · Marital status: any</option>
               {Object.entries(MARITAL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-            <select className={inputCls} value={f.work} onChange={(e) => setF({ work: e.target.value })} aria-label="Type of work">
-              <option value="">કામનો પ્રકાર: બધા · Type of work: any</option>
-              {Object.entries(WORK_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
             <select className={inputCls} value={f.blood} onChange={(e) => setF({ blood: e.target.value })} aria-label="Blood group">
               <option value="">બ્લડ ગ્રુપ: બધા · Blood group: any</option>
               {BLOOD.map((b) => <option key={b}>{b}</option>)}
@@ -176,10 +174,17 @@ function Search() {
             )}
           </p>
           <ul className="space-y-3">
-            {result.people.map((p) => (
+            {result.people.slice(0, shown).map((p) => (
               <PersonCard key={p.id} p={p} />
             ))}
           </ul>
+          {result.people.length > shown && (
+            <div className="text-center">
+              <button type="button" onClick={() => setShown(shown + 100)} className="rounded-full border border-gold-300 bg-white px-4 py-2 text-sm font-semibold text-maroon-800 hover:bg-gold-100">
+                {bi(`વધુ બતાવો (${result.people.length - shown} બાકી) · Show more (${result.people.length - shown} left)`)}
+              </button>
+            </div>
+          )}
         </section>
       )}
       <HowItWorks page="search" />
