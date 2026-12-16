@@ -117,7 +117,7 @@ def _guess_parents(d: dict, pid: str) -> list[str]:
     father = None
     if want_father:
         for c in fam:
-            if c["id"] != pid and lv(c, "gender") != "F" and _key(lv(c, "first_name")) == want_father:
+            if c["id"] != pid and lv(c, "gender") != "F" and want_father in (_key(lv(c, "first_name")), _key(c.get("first_name"))):
                 father = c
                 break
     if not father and rel in ("son", "daughter"):
@@ -125,9 +125,9 @@ def _guess_parents(d: dict, pid: str) -> list[str]:
     if not father:
         return []
     out = [father["id"]]
-    fkey = _key(lv(father, "first_name"))
+    fkeys = {_key(lv(father, "first_name")), _key(father.get("first_name"))}
     for c in fam:
-        if c["id"] not in (pid, father["id"]) and lv(c, "gender") == "F" and _key(lv(c, "father_or_husband")) == fkey \
+        if c["id"] not in (pid, father["id"]) and lv(c, "gender") == "F" and _key(lv(c, "father_or_husband")) in fkeys \
                 and (is_wife_rel(c) or (_rel(c) == "mother" and father is not fam[0])):
             out.append(c["id"])
             break
