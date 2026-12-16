@@ -21,5 +21,6 @@ Decided by the super admin (December 2026).
 - **Warnings:** same gotra, same surname and native village, or same family are flagged.
 - **Control:** one tap hides a profile; delete removes it with all interests and views. Every view is logged and the
   family sees who viewed.
+- **Parents:** found from the family list; where the site can't find them, an admin sets them by number on the Matrimony page.
 - **Matrimony admins:** the super admin, plus members the super admin names on the Matrimony page (aim: 2-3, at
   least one woman).

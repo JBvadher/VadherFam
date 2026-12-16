@@ -86,9 +86,21 @@ def eligible(p: dict) -> bool:
     return a is not None and a >= MIN_AGE[p["gender"]]
 
 
-def parents_of(d: dict, pid: str) -> list[str]:
-    """The person's own father and mother in their family list: the man whose own name is their father's name,
-    and his wife. A son or daughter of the head with no name match hangs under the head."""
+def _set_parents() -> dict:
+    """Parents an admin set by hand (person id -> parent ids); they replace the guess from names."""
+    return {row["sk"]: list(row.get("parents") or []) for row in _q("matparents")}
+
+
+def parents_of(d: dict, pid: str, by_hand: dict | None = None) -> list[str]:
+    """The person's own father and mother: as an admin set them, or else from the family list (the man whose own
+    name is their father's name, and his wife; a son or daughter of the head with no name match hangs under the head)."""
+    by_hand = _set_parents() if by_hand is None else by_hand
+    if pid in by_hand:
+        return [x for x in by_hand[pid] if x in d["people"]]
+    return _guess_parents(d, pid)
+
+
+def _guess_parents(d: dict, pid: str) -> list[str]:
     p = d["people"].get(pid) or {}
     fam = directory.family_of(d, p.get("household_id", ""))
     if not fam:
@@ -136,8 +148,12 @@ def eligible_for(member: dict, d: dict | None = None) -> list[dict]:
         return []
     mine = d["people"].get(me) or {}
     out = [mine] if eligible(mine) else []
-    for c in directory.family_of(d, mine.get("household_id", "")):
-        if c["id"] != me and eligible(c) and me in parents_of(d, c["id"]):
+    by_hand = _set_parents()
+    # children in the same family, plus any child an admin linked to this parent by hand (they may live apart)
+    cands = {c["id"]: c for c in directory.family_of(d, mine.get("household_id", ""))}
+    cands.update({cid: d["people"][cid] for cid, par in by_hand.items() if me in par and cid in d["people"]})
+    for c in cands.values():
+        if c["id"] != me and eligible(c) and me in parents_of(d, c["id"], by_hand):
             out.append(c)
     return out
 
@@ -495,3 +511,43 @@ def route_reviewers(event: dict, admin: dict) -> dict:
             p = d["people"].get(m.get("person_id") or "") or {}
             out.append({"phone": m["phone"], "name": p.get("full_name") or m.get("claimed_name"), "gender": p.get("gender")})
     return common.response(200, {"reviewers": out})
+
+
+def route_parents(event: dict, admin: dict) -> dict:
+    """Admins: everyone who qualifies for matrimony now, with the parents the site found, so missing ones can be set."""
+    d = directory.load()
+    by_hand = _set_parents()
+    out = []
+    for p in d["people"].values():
+        if eligible(p):
+            par = parents_of(d, p["id"], by_hand)
+            out.append({"id": p["id"], "no": p.get("no"), "name": p.get("full_name"), "age": person_age(p),
+                        "by_hand": p["id"] in by_hand,
+                        "parents": [{"id": x, "no": d["people"][x].get("no"), "name": d["people"][x].get("full_name")} for x in par]})
+    out.sort(key=lambda r: (len(r["parents"]) >= 2, r.get("no") or 0))
+    return common.response(200, {"people": out})
+
+
+def route_set_parents(event: dict, admin: dict) -> dict:
+    """Admins set a person's father and mother by their numbers (#). An empty list goes back to the guess."""
+    data = common.body_of(event)
+    d = directory.load()
+    pid = str(data.get("person_id", ""))
+    if pid not in d["people"]:
+        return common.response(404, {"error": "Not found."})
+    nos = [str(x).strip().lstrip("#") for x in (data.get("parent_nos") or []) if str(x).strip()][:2]
+    if not nos:
+        _t().delete_item(Key={"pk": "matparents", "sk": pid})
+        common.audit(admin["phone"], "matrimony_parents_cleared", pid)
+        return common.response(200, {"ok": True})
+    ids = []
+    for n in nos:
+        q = d.get("by_no", {}).get(int(n)) if n.isdigit() else None
+        qid = q.get("id") if isinstance(q, dict) else q
+        if not qid or qid == pid or qid not in d["people"]:
+            return common.response(400, {"error": f"No person with number #{n}."})
+        ids.append(qid)
+    _t().put_item(Item={"pk": "matparents", "sk": pid, "parents": ids, "by": admin["phone"],
+                        "at": common.now_utc().isoformat()})
+    common.audit(admin["phone"], "matrimony_parents_set", pid)
+    return common.response(200, {"ok": True})
