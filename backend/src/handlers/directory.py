@@ -17,6 +17,7 @@ import time
 from collections import defaultdict
 
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 from . import common
 from .translit import loose_key, to_latin
@@ -105,12 +106,26 @@ def person_numbers(base_p: dict) -> dict:
     missing = sorted((pid for pid in base_p if pid not in have), key=lambda pid: (base_p[pid].get("source") == "web", pid))
     nxt = max(have.values(), default=0) + 1
     for pid in missing:
+        # claim a number first (one row per number, so two requests can never take the same one) ...
+        while True:
+            try:
+                t.put_item(Item={"pk": "pnumno", "sk": str(nxt), "pid": pid}, ConditionExpression="attribute_not_exists(pk)")
+                break
+            except ClientError as e:
+                if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                    raise
+                nxt += 1
+        # ... then give it to the person, unless another request already numbered them (the claimed number stays unused)
         try:
             t.put_item(Item={"pk": "pnum", "sk": pid, "no": nxt}, ConditionExpression="attribute_not_exists(pk)")
             have[pid] = nxt
-            nxt += 1
-        except Exception:  # noqa: BLE001  (another request numbered it first)
-            pass
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+            got = t.get_item(Key={"pk": "pnum", "sk": pid}).get("Item")
+            if got:
+                have[pid] = int(got["no"])
+        nxt += 1
     return have
 
 

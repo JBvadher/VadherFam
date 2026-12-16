@@ -13,7 +13,10 @@ Decided by the super admin (December 2026).
   checked again.
 - **Browsing:** only families with an approved bio data can browse, and only profiles of the other gender. The first
   view shows first name, age, height, education, work, city and native village (and gotra if chosen): no surname,
-  photo, number or address.
+  photo, number or address. Profiles are known to other families only by a random reference, never the directory
+  id. In a community this small, first name, age and village can still let someone guess, and the page says so.
+- **Still eligible:** a profile drops out of browsing as soon as the person is marked married, engaged or deceased.
+- **Activity log:** joining, viewing and interest actions show only to matrimony admins, not every admin.
 - **Contact:** the number shows only after both sides accept an interest.
 - **Warnings:** same gotra, same surname and native village, or same family are flagged.
 - **Control:** one tap hides a profile; delete removes it with all interests and views. Every view is logged and the

@@ -107,7 +107,7 @@ def build(data: dict, made: dict | None = None) -> list[dict]:
         if not father or hid in made:
             continue
         cands = [(n, h2) for n, h2 in index.get((surname, native, father), []) if h2 != hid]
-        if len(cands) == 1:   # only when the name points to exactly one man
+        if len(cands) == 1 and not _is_inside(cands[0][1], trees[hid]):   # one man only, and never a loop
             trees[hid]["link"] = "likely"
             cands[0][0]["branches"].append(trees[hid])
             placed.add(hid)

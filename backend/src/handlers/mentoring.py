@@ -86,7 +86,9 @@ def route_list(event: dict, member: dict) -> dict:
     mine.sort(key=lambda r: r.get("created_at", ""), reverse=True)
     out = {"items": [_out(d, r, member) for r in mine], "family": family, "promise": PROMISE}
     if admin:
-        out["all"] = [_out(d, r, member) for r in sorted(rows, key=lambda r: r.get("created_at", ""), reverse=True)
+        # admins see only who is paired with whom and how it stands, never the talks or numbers
+        out["all"] = [{k: v for k, v in _out(d, r, member).items() if k in ("id", "status", "topic", "created_at", "student", "mentor")}
+                      for r in sorted(rows, key=lambda r: r.get("created_at", ""), reverse=True)
                       if r.get("status") in ("pending", "accepted")]
     return common.response(200, out)
 

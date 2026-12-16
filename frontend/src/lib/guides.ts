@@ -173,6 +173,7 @@ export const GUIDES = {
       "બાયોડેટા ફરજિયાત છે અને મેટ્રિમોની એડમિન તપાસે પછી જ દેખાય છે. · The bio data is required and shows only after a matrimony admin checks it.",
       "પહેલા ફક્ત પ્રથમ નામ, ઉંમર, ભણતર, કામ અને શહેર દેખાય છે; અટક, ફોટો કે નંબર નહીં. · At first only first name, age, education, work and city show; no surname, photo or number.",
       "બંને પક્ષ રસ સ્વીકારે પછી જ નંબર દેખાય છે. · The number shows only after both sides accept an interest.",
+      "આપણો સમાજ નાનો છે, તેથી નામ, ઉંમર અને ગામ પરથી કોઈ ઓળખી પણ શકે. કૃપા કરી આદરથી જુઓ અને વાત બહાર ન કરો. · Our community is small, so someone may still guess who it is from first name, age and village. Please browse with respect and keep it private.",
       "એક જ ગોત્ર કે કુટુંબ હોય તો ચેતવણી દેખાય છે. · A warning shows if both are of the same gotra or family line.",
       "કોણે તમારો પ્રોફાઇલ જોયો તે તમે જોઈ શકો; એક ક્લિકે છુપાવો કે કાઢી નાખો. · You can see who viewed your profile; hide or delete it with one tap.",
     ],

@@ -16,7 +16,7 @@ type CardT = {
 };
 type Interest = { profile: CardT; status: string; at: string; mine: string; contact?: { name?: string; phone?: string } };
 type Mine = CardT & {
-  person_name: string; show_gotra: boolean; gotra_value?: string; contact_name?: string; contact_phone?: string; review_note?: string;
+  person_id: string; person_name: string; show_gotra: boolean; gotra_value?: string; contact_name?: string; contact_phone?: string; review_note?: string;
   father_name?: string; mother_name?: string; birth_date?: string;
   views: { at: string; by: string }[]; incoming: Interest[]; outgoing: Interest[];
 };
@@ -45,7 +45,7 @@ export default function MatrimonyPage() {
   const [editing, setEditing] = useState<{ id: string; name: string; self: boolean; start?: Mine } | null>(null);
   const [list, setList] = useState<CardT[] | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [queue, setQueue] = useState<(CardT & { person_name: string; contact_phone?: string; self_joined: boolean })[] | null>(null);
+  const [queue, setQueue] = useState<(CardT & { person_id: string; person_name: string; contact_phone?: string; self_joined: boolean })[] | null>(null);
 
   const load = useCallback(() => {
     api<MineData>("/api/matrimony/mine")
@@ -72,7 +72,7 @@ export default function MatrimonyPage() {
       </div>
     );
 
-  const without = d.family.filter((f) => !d.profiles.some((p) => p.id === f.id));
+  const without = d.family.filter((f) => !d.profiles.some((p) => p.person_id === f.id));
   return (
     <div className="space-y-5">
       <Title gu="લગ્ન વિષયક" en="Matrimony" sub="For our own families, with privacy first." />
@@ -82,7 +82,7 @@ export default function MatrimonyPage() {
       <section className="space-y-3">
         <Heading>{"બાયોડેટા · Bio data"}</Heading>
         {d.profiles.map((p) => (
-          <MyProfile key={p.id} p={p} onEdit={() => setEditing({ id: p.id, name: p.person_name, self: p.id === member.person_id, start: p })} onChanged={load} />
+          <MyProfile key={p.person_id} p={p} onEdit={() => setEditing({ id: p.person_id, name: p.person_name, self: p.person_id === member.person_id, start: p })} onChanged={load} />
         ))}
         {without.map((f) => (
           <Card key={f.id}>
@@ -116,7 +116,7 @@ export default function MatrimonyPage() {
         <section className="space-y-3">
           <Heading>{`તપાસવાના બાયોડેટા · Bio data to check (${queue.length})`}</Heading>
           {queue.length === 0 && <p className="text-sm text-muted">{bi("હાલ કોઈ બાકી નથી. · Nothing waiting.")}</p>}
-          {queue.map((q) => <Review key={q.id} q={q} onDone={load} />)}
+          {queue.map((q) => <Review key={q.person_id} q={q} onDone={load} />)}
         </section>
       )}
       {member.role === "superadmin" && <Reviewers />}
@@ -196,8 +196,8 @@ function MyProfile({ p, onEdit, onChanged }: { p: Mine; onEdit: () => void; onCh
               <span>{i.profile.first_name} · {i.profile.age}</span>
               {i.status === "sent" ? (
                 <>
-                  <Button kind="gold" onClick={() => act("/api/matrimony/interest", { action: "accept", mine: p.id, other: i.profile.id })}>{bi("સ્વીકારો · Accept")}</Button>
-                  <Button kind="ghost" onClick={() => act("/api/matrimony/interest", { action: "decline", mine: p.id, other: i.profile.id })}>{bi("ના · Decline")}</Button>
+                  <Button kind="gold" onClick={() => act("/api/matrimony/interest", { action: "accept", mine: p.person_id, other: i.profile.id })}>{bi("સ્વીકારો · Accept")}</Button>
+                  <Button kind="ghost" onClick={() => act("/api/matrimony/interest", { action: "decline", mine: p.person_id, other: i.profile.id })}>{bi("ના · Decline")}</Button>
                 </>
               ) : <Badge tone="stone">{i.status}</Badge>}
               <Contact c={i.contact} />
@@ -224,10 +224,10 @@ function MyProfile({ p, onEdit, onChanged }: { p: Mine; onEdit: () => void; onCh
       {err && <Alert>{err}</Alert>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button kind="outline" onClick={onEdit}>{bi("બદલો · Edit")}</Button>
-        <Button kind="ghost" onClick={() => act("/api/matrimony/hide", { person_id: p.id, hide: p.status !== "hidden" })}>
+        <Button kind="ghost" onClick={() => act("/api/matrimony/hide", { person_id: p.person_id, hide: p.status !== "hidden" })}>
           {p.status === "hidden" ? bi("ફરી બતાવો · Show again") : bi("છુપાવો · Hide")}
         </Button>
-        <Button kind="danger" onClick={() => act("/api/matrimony/hide", { person_id: p.id, delete: true })}>{bi("કાઢી નાખો · Delete")}</Button>
+        <Button kind="danger" onClick={() => act("/api/matrimony/hide", { person_id: p.person_id, delete: true })}>{bi("કાઢી નાખો · Delete")}</Button>
       </div>
     </Card>
   );
@@ -337,11 +337,11 @@ function View({ id, onChanged }: { id: string; onChanged: () => void }) {
   );
 }
 
-function Review({ q, onDone }: { q: CardT & { person_name: string; contact_phone?: string; self_joined: boolean }; onDone: () => void }) {
+function Review({ q, onDone }: { q: CardT & { person_id: string; person_name: string; contact_phone?: string; self_joined: boolean }; onDone: () => void }) {
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const decide = (decision: string) =>
-    api("/api/matrimony/review", { method: "POST", body: { person_id: q.id, decision, note } }).then(onDone).catch((e) => setErr(e.message));
+    api("/api/matrimony/review", { method: "POST", body: { person_id: q.person_id, decision, note } }).then(onDone).catch((e) => setErr(e.message));
   return (
     <Card>
       <div className="font-semibold">{q.person_name} · {q.age}</div>
