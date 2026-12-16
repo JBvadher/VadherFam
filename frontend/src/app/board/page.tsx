@@ -86,6 +86,10 @@ function Board() {
           />
         </Modal>
       )}
+      <p className="mx-auto max-w-2xl text-center text-xs leading-relaxed text-stone-400">
+        🙏 {bi("આ જગ્યા આપણા સૌની છે: અહીં આપણે એકબીજાને ઓળખવા, જોડાવા અને મદદ કરવા ભેગા થયા છીએ. દરેકની અંગત વાતો, શ્રદ્ધા અને રાજકીય વિચારો પોતાના છે, અને આપણે સૌનો આદર કરીએ છીએ. એટલે અંગત કે પારિવારિક મતભેદ, ધર્મ અને રાજકારણની ચર્ચા અહીં ન લાવીએ. જે આપણને જોડે છે, તેના પર જ ધ્યાન રાખીએ. · This space belongs to all of us: We are here to know each other, stay connected and help each other. Everyone's private matters, faith and political views are their own, and we respect them all. So let's keep personal or family disputes, religion and politics out of this space, and stay with what brings us together.")}{" "}
+        <a href="../faq/" className="underline">{bi("કેમ? · Why?")}</a>
+      </p>
       <HowItWorks page={kind} />
     </div>
   );
