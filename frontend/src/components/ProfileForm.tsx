@@ -72,6 +72,8 @@ export default function ProfileForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const editHousehold = newHousehold || household?.can_edit;
+  // relations come from the printed family book; only admins change them there
+  const relLocked = !isAdmin && !!person && person.source !== "web";
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setV((s) => ({ ...s, [k]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value }));
   const setH = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -188,9 +190,9 @@ export default function ProfileForm({
               ))}
             </select>
           </Field>
-          {text("father_or_husband", "પિતા / પતિનું નામ · Father's / husband's name")}
-          <Field label="સંબંધ · Relation to head of family">
-            <select value={otherRelation ? OTHER : String(v.relation_to_head)} onChange={pickRelation} className={inputCls}>
+          {text("father_or_husband", "પિતા / પતિનું નામ · Father's / husband's name", { disabled: relLocked }, relLocked ? "છાપેલી યાદી પ્રમાણે. બદલવા એડમિનને પૂછો. · As in the printed book. Ask an admin to change it." : undefined)}
+          <Field label="સંબંધ · Relation to head of family" hint={relLocked ? "છાપેલી યાદી પ્રમાણે. બદલવા એડમિનને પૂછો. · As in the printed book. Ask an admin to change it." : undefined}>
+            <select value={otherRelation ? OTHER : String(v.relation_to_head)} onChange={pickRelation} className={inputCls} disabled={relLocked}>
               <option value="">—</option>
               {RELATIONS.map(([gu, en]) => (
                 <option key={gu} value={gu}>
@@ -202,8 +204,8 @@ export default function ProfileForm({
           </Field>
           {otherRelation ? (
             <div className="grid grid-cols-2 gap-2">
-              {text("relation_to_head", "સંબંધ (ગુજરાતી) · Relation", { placeholder: "e.g. ભાણી" })}
-              {text("relation_en", "Relation (English)", { placeholder: "e.g. Niece" })}
+              {text("relation_to_head", "સંબંધ (ગુજરાતી) · Relation", { placeholder: "e.g. ભાણી", disabled: relLocked })}
+              {text("relation_en", "Relation (English)", { placeholder: "e.g. Niece", disabled: relLocked })}
             </div>
           ) : (
             <div />

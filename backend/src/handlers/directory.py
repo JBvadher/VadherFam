@@ -40,6 +40,14 @@ def _apply(base: dict, edit: dict | None) -> dict:
     return out
 
 
+LINK_FIELDS = ("first_name", "father_or_husband", "relation_en", "gender")
+
+
+def link_value(p: dict, k: str):
+    """The value used to work out family links: the printed book's for printed people, else the current one."""
+    return (p.get("_link") or {}).get(k) or p.get(k)
+
+
 MAX_RESULTS = 1000   # a whole village fits; the page shows them in steps
 
 
@@ -110,9 +118,12 @@ def load(force: bool = False) -> dict:
     for hid in data["phones"]:
         data["phones"][hid] = sorted(dict.fromkeys(data["phones"][hid]))
     for pid, p in base_p.items():
+        base = p
         p = _apply(p, edits.get(f"PERSON#{pid}"))
         if p.get("removed"):
             continue
+        if base.get("source") != "web":   # the printed book decides who is related to whom, not later spelling fixes
+            p["_link"] = {k: base.get(k) for k in LINK_FIELDS if base.get(k)}
         p["geo"] = geos.get(f"PERSON#{pid}")
         _fill_name_parts(p)
         p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)

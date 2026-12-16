@@ -101,19 +101,23 @@ def parents_of(d: dict, pid: str, by_hand: dict | None = None) -> list[str]:
 
 
 def _guess_parents(d: dict, pid: str) -> list[str]:
+    """Father and mother from the printed family rows: names and relations as printed, not later spelling fixes."""
+    from .tree import _rel, is_wife_rel
+    lv = directory.link_value
     p = d["people"].get(pid) or {}
     fam = directory.family_of(d, p.get("household_id", ""))
     if not fam:
         return []
-    rel = (p.get("relation_en") or "").lower()
-    if "wife" in rel or rel.startswith("self"):
-        want_father = None
-    else:
-        want_father = _key(p.get("father_or_husband"))
+    rel = _rel(p)
+    if rel.startswith("self"):   # the head: their own father and mother, if listed in the family
+        return [c["id"] for c in fam if _rel(c) == "father"][:1] + [c["id"] for c in fam if _rel(c) == "mother"][:1]
+    if is_wife_rel(p) or rel in ("father", "mother"):
+        return []
+    want_father = _key(lv(p, "father_or_husband"))
     father = None
     if want_father:
         for c in fam:
-            if c["id"] != pid and c.get("gender") != "F" and _key(c.get("first_name")) == want_father:
+            if c["id"] != pid and lv(c, "gender") != "F" and _key(lv(c, "first_name")) == want_father:
                 father = c
                 break
     if not father and rel in ("son", "daughter"):
@@ -121,13 +125,14 @@ def _guess_parents(d: dict, pid: str) -> list[str]:
     if not father:
         return []
     out = [father["id"]]
-    fkey = _key(father.get("first_name"))
+    fkey = _key(lv(father, "first_name"))
     for c in fam:
-        if c["id"] not in (pid, father["id"]) and c.get("gender") == "F" and _key(c.get("father_or_husband")) == fkey \
-                and "wife" in (c.get("relation_en") or "").lower():
+        if c["id"] not in (pid, father["id"]) and lv(c, "gender") == "F" and _key(lv(c, "father_or_husband")) == fkey \
+                and (is_wife_rel(c) or (_rel(c) == "mother" and father is not fam[0])):
             out.append(c["id"])
+            break
     if len(out) == 1 and father is fam[0]:
-        out += [c["id"] for c in fam if (c.get("relation_en") or "").lower() == "wife"][:1]
+        out += [c["id"] for c in fam if _rel(c) == "wife"][:1]
     return out
 
 

@@ -29,6 +29,7 @@ BOOLS = {"is_deceased", "hide_contact"}
 PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year", "hidden"}
 HOUSEHOLD_LIMITS = {"residence_text": 300, "city": 80, "note": 400, "pin_label": 120}
 HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng", "hide_phones"}
+RELATION_FIELDS = ("father_or_husband", "relation_to_head", "relation_en")
 ADMIN_ONLY_HOUSEHOLD = {"lat", "lng", "pin_label", "native_place_id"}
 
 
@@ -173,6 +174,12 @@ def route_save(event: dict, member: dict) -> dict:
             return common.response(404, {"error": "Not found."})
         if not directory.can_edit_person(member, p):
             return common.response(403, {"error": "You can change only your own family's details."})
+        if not is_admin and p.get("source") != "web":
+            # the printed book decides relations; a member asks an admin to change them
+            for k in RELATION_FIELDS:
+                if k in pfields and str(pfields[k] or "") != str(p.get(k) or ""):
+                    return common.response(403, {"error": "Relations come from the printed family book. Please ask an admin to change them."})
+                pfields.pop(k, None)
         hid = p.get("household_id", "")
     else:
         if not pfields.get("full_name"):
