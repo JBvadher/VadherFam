@@ -37,7 +37,8 @@ FLAGS = {"open_24x7", "by_appointment"}
 MAX_OFFERS, MAX_OWNERS, MAX_PHOTOS = 30, 6, 6
 PHOTO_BYTES, THUMB_BYTES = 200_000, 12_000
 DAY = 86400
-URL = re.compile(r"^https://([^\s<>\"'/?#@:]+)(?:[/?#][^\s<>\"']*)?$")
+# only ordinary host names, and no backslash anywhere: browsers read "\\" as "/", so "https://a.com\\.b.com" opens a.com
+URL = re.compile(r"^https://([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?:[/?#][^\s<>\"'\\]*)?\Z")
 TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 CONTENT = (*TEXT, *PHONES, *LINKS, "sub", "email", "pincode", "year", "occupations", "days", "open", "close", "payments",
            "features", "offers", "owner_pids", "photos", *sorted(FLAGS))
