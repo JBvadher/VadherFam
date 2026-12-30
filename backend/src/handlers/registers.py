@@ -10,7 +10,7 @@ import re
 
 from boto3.dynamodb.conditions import Attr, Key
 
-from . import common, directory
+from . import common, directory, matching
 
 KINDS = ("blood", "volunteer", "mentor", "elder")
 BLOOD_GROUPS = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
@@ -80,11 +80,9 @@ def route_list(event: dict, member: dict) -> dict:
             continue
         if not row.get("active") and not mine:
             continue
-        if city and city not in (row.get("city") or "").lower():
+        if city and not matching.match(row.get("city"), city):
             continue
         if group and row.get("blood_group") != group:
-            continue
-        if text and text not in " ".join(str(row.get(k) or "") for k in ("skills", "subjects", "note", "needs")).lower():
             continue
         out.append(_out(d, row, member, kind))
     if kind == "volunteer":  # admins are volunteers by default
@@ -104,12 +102,13 @@ def route_list(event: dict, member: dict) -> dict:
                    "skills": "એડમિન: સાઇટ અને સમાજના કોઈપણ કામમાં મદદ · Admin: help with anything on the site or in the community",
                    "contact": common.phone_digits(own) if own else "", "active": True, "approved": True, "admin": True,
                    "can_edit": directory.can_edit_person(member, p)}
-            if city and city not in row["city"].lower():
-                continue
-            if text and text not in row["skills"].lower():
+            if city and not matching.match(row["city"], city):
                 continue
             out.append(row)
     out.sort(key=lambda r: (not r["active"], (r.get("city") or "").lower(), r.get("name") or ""))
+    if text:
+        out = [{**r, "likely": likely} for r, likely in matching.rank(out, lambda r: " ".join(
+            str(r.get(k) or "") for k in ("name", "name_en", "city", "skills", "subjects", "note", "needs")), text)]
     mine = [{"id": p["id"], "name": p.get("full_name")} for p in d["people"].values()
             if not p.get("is_deceased") and (member.get("person_id") == p["id"] or
                                              (member.get("household_id") and member["household_id"] == p.get("household_id")))]

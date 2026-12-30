@@ -1,12 +1,14 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, handleAuthError, type RegisterItem, type RegisterKind } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone, telLink, waLink } from "@/lib/format";
 import { bi, NameText } from "@/lib/lang";
 import { Alert, Badge, Button, Card, Field, inputCls, Modal, Spinner, Title } from "@/components/ui";
+import SearchSelect from "@/components/SearchSelect";
+import { ClearAll, LikelyTag, SearchInput } from "@/components/SearchBar";
 import { Empty, HowItWorks, Intro } from "@/components/Guide";
 
 const KINDS: Record<RegisterKind, { gu: string; en: string; sub: string; join: string; empty: string }> = {
@@ -26,12 +28,14 @@ function Registers() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
   const [filters, setFilters] = useState({ city: "", blood_group: "", q: "" });
+  const reqNo = useRef(0);
   const [editing, setEditing] = useState<Partial<RegisterItem> | null>(null);
 
   const load = useCallback(() => {
     setError("");
+    const no = ++reqNo.current; // while typing, a slow older answer must not replace a newer one
     api<Data>("/api/registers", { query: { kind, ...filters } })
-      .then(setData)
+      .then((r) => no === reqNo.current && setData(r))
       .catch((e) => handleAuthError(e) || setError(e.message));
   }, [kind, filters]);
   useEffect(() => {
@@ -47,17 +51,14 @@ function Registers() {
       </div>
       <Intro page={kind} />
       <Card>
+        <ClearAll show={!!(filters.city || filters.blood_group || filters.q)} onClear={() => setFilters({ city: "", blood_group: "", q: "" })} />
         <div className="grid gap-2 sm:grid-cols-3">
-          <input className={inputCls} placeholder="શહેર / ગામ · City or village" value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} />
+          <SearchInput placeholder="શહેર / ગામ · City or village" value={filters.city} onChange={(city) => setFilters({ ...filters, city })} />
           {kind === "blood" ? (
-            <select className={inputCls} value={filters.blood_group} onChange={(e) => setFilters({ ...filters, blood_group: e.target.value })}>
-              <option value="">બધા બ્લડ ગ્રુપ · All blood groups</option>
-              {(data?.blood_groups ?? []).map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
+            <SearchSelect value={filters.blood_group} onChange={(blood_group) => setFilters({ ...filters, blood_group })} placeholder="બધા બ્લડ ગ્રુપ · All blood groups"
+              options={(data?.blood_groups ?? []).map((g) => ({ value: g, label: g }))} />
           ) : (
-            <input className={inputCls} placeholder="શોધો · Search skills or subjects" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
+            <SearchInput placeholder="નામ, આવડત કે વિષય શોધો · Search names, skills or subjects" value={filters.q} onChange={(q) => setFilters({ ...filters, q })} />
           )}
         </div>
       </Card>
@@ -67,6 +68,7 @@ function Registers() {
       <ul className="grid gap-3 sm:grid-cols-2">
         {data && data.items.map((r) => (
           <li key={r.person_id}>
+            {r.likely && <LikelyTag />}
             <ItemCard r={r} kind={kind} canCheck={data.can_see_elders} onEdit={() => setEditing(r)} onChanged={load} />
           </li>
         ))}

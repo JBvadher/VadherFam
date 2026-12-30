@@ -19,7 +19,7 @@ from datetime import date
 
 from boto3.dynamodb.conditions import Key
 
-from . import auth, common, directory
+from . import auth, common, directory, matching
 from .tree import _key
 
 MIN_AGE = {"M": 23, "F": 21}
@@ -377,8 +377,8 @@ def route_browse(event: dict, member: dict) -> dict:
         c = _card(d, prof)
         if c["gender"] not in show or c["age"] is None or not lo <= c["age"] <= hi:
             continue
-        if text and text not in " ".join(str(c.get(k) or "") for k in ("education", "work", "city")).lower() + \
-                " " + " ".join((c.get("native") or {}).values()).lower():
+        if text and not matching.match(" ".join(str(x or "") for x in (
+                c.get("education"), c.get("work"), c.get("city"), *(c.get("native") or {}).values())), text):
             continue
         out.append(c)
     out.sort(key=lambda c: c["age"] or 0)

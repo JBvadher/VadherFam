@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
-import { Card, Heading, inputCls, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
+import { Card, Heading, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
+import { SearchInput } from "@/components/SearchBar";
 import { bi, NameText, T } from "@/lib/lang";
 
 
@@ -36,12 +37,12 @@ export default function Home() {
           }}
           className="flex gap-2"
         >
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="નામ, ગામ, વ્યવસાય, મોબાઈલ… દા.ત. મોહનભાઈ, આણંદ, ડૉક્ટર · Name, village, work, mobile… e.g. Mohanbhai, Anand, doctor, 98xxx" className={`${inputCls} py-3 text-lg`} />
+          <SearchInput value={q} onChange={setQ} placeholder="નામ, ગામ, વ્યવસાય, મોબાઈલ… દા.ત. મોહનભાઈ, આણંદ, ડૉક્ટર · Name, village, work, mobile… e.g. Mohanbhai, Anand, doctor, 98xxx" className="py-3 text-lg" />
           <button className="rounded-lg bg-maroon-700 px-6 font-semibold text-white hover:bg-maroon-800">{bi("શોધો · Search")}</button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           {(o.terms ?? []).filter((t) => t.people > 0).slice(0, 12).map((t) => (
-            <Link key={t.code} href={`/search/?q=${encodeURIComponent(t.label_en)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
+            <Link key={t.code} href={`/search/?occ=${encodeURIComponent(t.code)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
               {bi(`${t.label_gu} · ${t.label_en}`)} <span className="opacity-70">({t.people})</span>
             </Link>
           ))}

@@ -19,7 +19,8 @@ export const GUIDES = {
     start: "નામ, વ્યવસાય (જેમ કે ડૉક્ટર) કે #નંબર લખીને શોધો. · Type a name, a profession (like doctor) or a #number to search.",
     empty: "કોઈ મળ્યું નથી. બીજી જોડણી કે અંગ્રેજીમાં પ્રયત્ન કરો. · No one found. Try another spelling, or English.",
     how: [
-      "ગુજરાતી કે અંગ્રેજી બંનેમાં લખી શકો; જોડણીમાં થોડો ફરક ચાલે છે. · Type in Gujarati or English; small spelling differences are fine.",
+      "ગુજરાતી કે અંગ્રેજી બંનેમાં લખો. મળતી જોડણી (Hemant, Himant, હેમંત) ‘મળતી જોડણી’ નીચે દેખાય છે. · Type in Gujarati or English. Similar spellings (Hemant, Himant, Haimant) show under ‘Likely matches’.",
+      "બે વસ્તુ સાથે લખી શકાય, જેમ કે ‘ડૉક્ટર રાજકોટ’. દરેક ફિલ્ટરમાં પણ લખીને શોધી શકાય. · Combine words, like ‘doctor rajkot’. You can type inside every filter too.",
       "દરેક વ્યક્તિનો એક નંબર છે (#12). એ નંબરથી સીધું શોધી શકાય. · Every person has a number (#12). Search by it to jump straight there.",
       "પહેલા પરિવારો, પછી લોકો દેખાય છે. · Families show first, then people.",
       "છુપાવેલી વિગતો (ફોન, સરનામું) શોધમાં પણ દેખાતી નથી. · Details people hid (phone, address) stay hidden in search too.",

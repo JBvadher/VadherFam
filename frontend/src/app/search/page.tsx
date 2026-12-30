@@ -1,157 +1,161 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { api, go, handleAuthError, type Person, type Place } from "@/lib/api";
-import { MARITAL } from "@/lib/format";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { api, handleAuthError, type Person, type Place } from "@/lib/api";
+import { MARITAL, WORK_TYPES } from "@/lib/format";
 import { useRequireMember } from "@/lib/useMember";
 import PersonCard from "@/components/PersonCard";
-import { Alert, Card, inputCls, Spinner } from "@/components/ui";
+import SearchSelect, { type Option } from "@/components/SearchSelect";
+import { ClearAll, SearchInput } from "@/components/SearchBar";
+import { Alert, Card, Heading, inputCls, Spinner } from "@/components/ui";
 import { HowItWorks, Intro } from "@/components/Guide";
 import { bi } from "@/lib/lang";
+import { clean } from "@/lib/match";
 
-type Overview = { places: Place[]; surnames: string[]; surnames_en?: Record<string, string>; natives?: { id: string; name_gu: string; name_en: string; households: number }[]; terms?: { code: string; label_en: string; label_gu: string; people: number }[] };
+type Occ = { code: string; label_en: string; label_gu: string; group?: string; words?: string[]; people: number };
+type Overview = { places: Place[]; surnames: string[]; surnames_en?: Record<string, string>; natives?: { id: string; name_gu: string; name_en: string; households: number }[]; terms?: Occ[] };
+type Catalogue = { groups: { code: string; label_gu: string; label_en: string }[]; items: Occ[] };
 type Result = { people: Person[]; term: { label_en: string; label_gu: string } | null };
 
-const FILTER_KEYS = ["q", "place", "surname", "native", "gender", "age_min", "age_max", "marital", "blood", "work", "edu"] as const;
+const FILTER_KEYS = ["q", "occ", "surname", "place", "native", "gender", "age_min", "age_max", "marital", "blood", "work", "edu"] as const;
 type FKey = (typeof FILTER_KEYS)[number];
-const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+type Filters = Record<FKey, string>;
+const MORE: FKey[] = ["gender", "marital", "blood", "work", "edu"];
 const AGES: [string, string, string][] = [["", "17", "બાળકો · Children (under 18)"], ["18", "25", "યુવા · Young (18-25)"], ["26", "40", "26-40"], ["41", "60", "41-60"], ["61", "", "વડીલ · Elders (61+)"]];
+const opts = (o: Record<string, string>): Option[] => Object.entries(o).map(([value, label]) => ({ value, label }));
+const GENDERS = opts({ M: "પુરુષ · Men", F: "સ્ત્રી · Women" });
+const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((b) => ({ value: b, label: b }));
+const placeOpts = (l?: { id: string; name_gu: string; name_en: string; households: number }[]): Option[] =>
+  (l ?? []).map((p) => ({ value: p.id, label: `${p.name_gu} · ${p.name_en}`, count: p.households }));
 
 function Search() {
   const { ok } = useRequireMember();
+  const router = useRouter();
   const params = useSearchParams();
-  const f = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) ?? ""])) as Record<FKey, string>;
+  const f = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) ?? ""])) as Filters;
   const fkey = FILTER_KEYS.map((k) => f[k]).join("|");
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState("");
-  const [more, setMore] = useState(false);
-  const [allTerms, setAllTerms] = useState(false);
+  const [q, setQ] = useState(f.q);
+  const [more, setMore] = useState(() => MORE.some((k) => f[k]));
   const [shown, setShown] = useState(100);
 
   useEffect(() => {
-    if (ok) api<Overview>("/api/overview").then(setOverview).catch(handleAuthError);
+    if (!ok) return;
+    api<Overview>("/api/overview").then(setOverview).catch(handleAuthError);
+    api<Catalogue>("/api/occupations").then(setCatalogue).catch(() => {}); // only adds groups and other words for each occupation
   }, [ok]);
 
+  useEffect(() => setQ(f.q), [f.q]);
   useEffect(() => {
     const query = Object.fromEntries(FILTER_KEYS.filter((k) => f[k]).map((k) => [k, f[k]]));
-    if (!ok || !Object.keys(query).length) return;
     setResult(null);
     setShown(100);
     setError("");
+    if (!ok || !Object.keys(query).length) return;
+    let old = false; // the filters changed again before this answer came
     api<Result>("/api/search", { query })
-      .then(setResult)
-      .catch((e) => handleAuthError(e) || setError(e.message));
+      .then((r) => old || setResult(r))
+      .catch((e) => old || handleAuthError(e) || setError(e.message));
+    return () => {
+      old = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, fkey]);
 
+  const occupations = useMemo<Option[]>(() => {
+    const groups = Object.fromEntries((catalogue?.groups ?? []).map((g) => [g.code, `${g.label_gu} · ${g.label_en}`]));
+    const words = Object.fromEntries((catalogue?.items ?? []).map((i) => [i.code, (i.words ?? []).join(" ")]));
+    return (overview?.terms ?? []).filter((t) => t.people > 0).map((t) => ({ value: t.code, label: `${t.label_gu} · ${t.label_en}`, count: t.people, group: groups[t.group ?? ""], keywords: words[t.code] }));
+  }, [overview, catalogue]);
+  const surnames = useMemo<Option[]>(
+    () => (overview?.surnames ?? []).map((sn) => ({ value: sn, label: overview?.surnames_en?.[sn] && overview.surnames_en[sn] !== sn ? `${sn} · ${overview.surnames_en[sn]}` : sn })),
+    [overview],
+  );
+
   if (!ok) return <Spinner />;
   const hasQuery = FILTER_KEYS.some((k) => f[k]);
-  const households = result ? new Set(result.people.map((p) => p.household_id)).size : 0;
-  const setF = (patch: Partial<Record<FKey, string>>) => {
-    const next = { ...f, ...patch };
+  const setF = (patch: Partial<Filters>) => {
+    const next = { ...f, q: q.trim(), ...patch };
     const qs = new URLSearchParams(Object.entries(next).filter(([, v]) => v) as [string, string][]).toString();
-    go(`/search/${qs ? `?${qs}` : ""}`);
+    router.push(`/search/${qs ? `?${qs}` : ""}`, { scroll: false });
   };
+  const set = (k: FKey) => (v: string) => setF({ [k]: v });
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1 text-sm ${on ? "border-maroon-700 bg-maroon-700 text-white" : "border-gold-300 bg-gold-100/60 text-maroon-800 hover:bg-gold-100"}`;
-  const terms = (overview?.terms ?? []).filter((t) => t.people > 0);
-  const active = FILTER_KEYS.filter((k) => k !== "q" && f[k]).length;
+  const heading = "mb-1 text-xs font-semibold uppercase tracking-wide text-gold-700";
+  const activeMore = MORE.filter((k) => f[k]).length;
+  const sure = result?.people.filter((p) => !p.likely) ?? [];
+  const likely = result?.people.filter((p) => p.likely) ?? [];
+  const households = new Set(sure.map((p) => p.household_id)).size;
 
   return (
     <div className="space-y-6">
       <Card>
+        <ClearAll show={hasQuery || !!q} onClear={() => { setQ(""); router.push("/search/", { scroll: false }); }} />
         <form
-          key={fkey}
           onSubmit={(e) => {
             e.preventDefault();
-            setF({ q: String(new FormData(e.currentTarget).get("q") ?? "").trim() });
+            setF({});
           }}
           className="flex gap-2"
         >
-          <input name="q" defaultValue={f.q} placeholder="નામ, વ્યવસાય, અભ્યાસ, મોબાઈલ, #નંબર… · Name, work, studies, mobile, #number… e.g. CA, doctor, B.Com" className={inputCls} />
+          <SearchInput value={q} onChange={(v) => { setQ(v); if (!v && f.q) setF({ q: "" }); }}
+            placeholder="નામ, વ્યવસાય, ગામ, મોબાઈલ, #નંબર… દા.ત. હેમંત, ડૉક્ટર રાજકોટ · Name, work, village, mobile, #number… e.g. Hemant, doctor rajkot" />
           <button className="rounded-lg bg-maroon-700 px-6 py-2.5 font-semibold text-white hover:bg-maroon-800">{bi("શોધો · Search")}</button>
         </form>
 
-        <div className="mt-4">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gold-700">{bi("વ્યવસાય · Work")}</div>
-          <div className="flex flex-wrap gap-2">
-            {(allTerms ? terms : terms.slice(0, 12)).map((t) => (
-              <button key={t.code} type="button" className={chip(f.q.toLowerCase() === t.label_en.toLowerCase())} onClick={() => setF({ q: t.label_en })}>
-                {bi(`${t.label_gu} · ${t.label_en}`)} <span className="opacity-70">({t.people})</span>
-              </button>
-            ))}
-            {terms.length > 12 && (
-              <button type="button" className="text-sm text-maroon-700 underline" onClick={() => setAllTerms((a) => !a)}>
-                {allTerms ? bi("ઓછા · Fewer") : bi(`બધા ${terms.length} · All ${terms.length}`)}
-              </button>
-            )}
-          </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <SearchSelect value={f.occ} onChange={set("occ")} options={occupations} placeholder="વ્યવસાય: બધા · Work: any" />
+          <SearchSelect value={f.surname} onChange={set("surname")} options={surnames} placeholder="અટક: બધી · Surname: any" />
+          <SearchSelect value={f.place} onChange={set("place")} options={placeOpts(overview?.places)} placeholder="ક્યાં રહે છે: બધે · Lives in: anywhere" />
+          <SearchSelect value={f.native} onChange={set("native")} options={placeOpts(overview?.natives)} placeholder="વતન: બધા · Native village: any" />
         </div>
 
-        <div className="mt-3">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gold-700">{bi("અટક · Surname")}</div>
+        {/* on a phone, once a search is on, the results matter more than the shortcuts */}
+        <div className={`mt-4 ${hasQuery ? "hidden sm:block" : ""}`}>
+          <div className={heading}>{bi("મુખ્ય વ્યવસાય · Common work")}</div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={chip(!f.surname)} onClick={() => setF({ surname: "" })}>{bi("બધા · All")}</button>
-            {overview?.surnames.map((sn) => (
-              <button key={sn} type="button" className={chip(f.surname === sn)} onClick={() => setF({ surname: sn })}>{overview.surnames_en?.[sn] ? bi(`${sn} · ${overview.surnames_en[sn]}`) : sn}</button>
+            {occupations.slice(0, 10).map((t) => (
+              <button key={t.value} type="button" className={chip(f.occ === t.value)} onClick={() => setF({ occ: f.occ === t.value ? "" : t.value })}>
+                {bi(t.label)} <span className="opacity-70">({t.count})</span>
+              </button>
             ))}
           </div>
         </div>
 
-        <div className="mt-3">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gold-700">{bi("ઉંમર · Age")}</div>
-          <div className="flex flex-wrap gap-2">
-            {AGES.map(([lo, hi, l]) => (
-              <button key={l} type="button" className={chip(f.age_min === lo && f.age_max === hi && !!(lo || hi))}
-                onClick={() => (f.age_min === lo && f.age_max === hi ? setF({ age_min: "", age_max: "" }) : setF({ age_min: lo, age_max: hi }))}>
-                {bi(l)}
-              </button>
+        <div className={`mt-3 ${hasQuery && !f.age_min && !f.age_max ? "hidden sm:block" : ""}`}>
+          <div className={heading}>{bi("ઉંમર · Age")}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {AGES.map(([lo, hi, l]) => {
+              const on = f.age_min === lo && f.age_max === hi;
+              return (
+                <button key={l} type="button" className={chip(on)} onClick={() => setF(on ? { age_min: "", age_max: "" } : { age_min: lo, age_max: hi })}>
+                  {bi(l)}
+                </button>
+              );
+            })}
+            {(["age_min", "age_max"] as const).map((k) => (
+              <input key={k + f[k]} className={`${inputCls.replace("w-full", "w-24")} py-1 text-sm`} inputMode="numeric" defaultValue={f[k]} placeholder={k === "age_min" ? "ઉંમરથી · From" : "સુધી · To"}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const v = clean(e.target.value).replace(/\D/g, ""); if (v !== f[k]) setF({ [k]: v }); }} />
             ))}
           </div>
         </div>
 
         <button type="button" className="mt-3 text-sm font-semibold text-maroon-700 underline" onClick={() => setMore((m) => !m)}>
-          {more ? bi("ઓછા ફિલ્ટર · Fewer filters") : bi(`વધુ ફિલ્ટર · More filters${active ? ` (${active})` : ""}`)}
+          {more ? bi("ઓછા ફિલ્ટર · Fewer filters") : bi(`વધુ ફિલ્ટર · More filters${activeMore ? ` (${activeMore})` : ""}`)}
         </button>
         {more && (
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <select className={inputCls} value={f.place} onChange={(e) => setF({ place: e.target.value })} aria-label="Lives in">
-              <option value="">ક્યાં રહે છે: બધે · Lives in: anywhere</option>
-              {overview?.places.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_gu} · {p.name_en} ({p.households})</option>
-              ))}
-            </select>
-            <select className={inputCls} value={f.native} onChange={(e) => setF({ native: e.target.value })} aria-label="Native village">
-              <option value="">વતન: બધા · Native village: any</option>
-              {overview?.natives?.map((p) => (
-                <option key={p.id} value={p.id}>{p.name_gu} · {p.name_en} ({p.households})</option>
-              ))}
-            </select>
-            <select className={inputCls} value={f.gender} onChange={(e) => setF({ gender: e.target.value })} aria-label="Gender">
-              <option value="">પુરુષ / સ્ત્રી: બધા · Men and women</option>
-              <option value="M">પુરુષ · Men</option>
-              <option value="F">સ્ત્રી · Women</option>
-            </select>
-            <select className={inputCls} value={f.marital} onChange={(e) => setF({ marital: e.target.value })} aria-label="Marital status">
-              <option value="">લગ્ન સ્થિતિ: બધા · Marital status: any</option>
-              {Object.entries(MARITAL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select className={inputCls} value={f.blood} onChange={(e) => setF({ blood: e.target.value })} aria-label="Blood group">
-              <option value="">બ્લડ ગ્રુપ: બધા · Blood group: any</option>
-              {BLOOD.map((b) => <option key={b}>{b}</option>)}
-            </select>
-            <input className={inputCls} defaultValue={f.edu} placeholder="અભ્યાસ (દા.ત. B.Com) · Studies (e.g. B.Com)" onBlur={(e) => e.target.value !== f.edu && setF({ edu: e.target.value.trim() })} />
-            <div className="flex gap-2">
-              <input className={inputCls} inputMode="numeric" defaultValue={f.age_min} placeholder="ઉંમરથી · Age from" onBlur={(e) => e.target.value !== f.age_min && setF({ age_min: e.target.value.replace(/\D/g, "") })} />
-              <input className={inputCls} inputMode="numeric" defaultValue={f.age_max} placeholder="સુધી · to" onBlur={(e) => e.target.value !== f.age_max && setF({ age_max: e.target.value.replace(/\D/g, "") })} />
-            </div>
-            {hasQuery && (
-              <button type="button" className="rounded-lg border border-maroon-700 px-4 py-2 text-sm font-semibold text-maroon-700 hover:bg-maroon-50" onClick={() => go("/search/")}>
-                {bi("બધું સાફ કરો · Clear all")}
-              </button>
-            )}
+            <SearchSelect value={f.gender} onChange={set("gender")} options={GENDERS} placeholder="પુરુષ / સ્ત્રી: બધા · Men and women" />
+            <SearchSelect value={f.marital} onChange={set("marital")} options={opts(MARITAL)} placeholder="લગ્ન સ્થિતિ: બધા · Marital status: any" />
+            <SearchSelect value={f.blood} onChange={set("blood")} options={BLOOD} placeholder="બ્લડ ગ્રુપ: બધા · Blood group: any" />
+            <SearchSelect value={f.work} onChange={set("work")} options={opts(WORK_TYPES)} placeholder="કામનો પ્રકાર: બધા · Type of work: any" />
+            <input key={f.edu} className={inputCls} defaultValue={f.edu} placeholder="અભ્યાસ (દા.ત. B.Com) · Studies (e.g. B.Com)"
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => e.target.value.trim() !== f.edu && setF({ edu: e.target.value.trim() })} />
           </div>
         )}
       </Card>
@@ -167,19 +171,29 @@ function Search() {
                 {bi("જેમના પોતાના કામ કે અભ્યાસમાં મળે છે · People whose own work or studies match")}: <b className="text-ink">{bi(`${result.term.label_gu} · ${result.term.label_en}`)}</b>.{" "}
               </>
             )}
-            {result.people.length === 0 ? (
-              bi("કોઈ મળ્યું નહીં. બીજી જોડણી કે ઓછા ફિલ્ટર અજમાવો. · No one found. Try another spelling or fewer filters.")
-            ) : (
-              bi(`${households} પરિવાર, ${result.people.length} લોકો · ${households} households, ${result.people.length} people`)
-            )}
+            {result.people.length === 0
+              ? bi("કોઈ મળ્યું નહીં. બીજી જોડણી કે ઓછા ફિલ્ટર અજમાવો. · No one found. Try another spelling or fewer filters.")
+              : sure.length === 0
+                ? bi("બરાબર આ જોડણીથી કોઈ મળ્યું નહીં, પણ મળતી જોડણીવાળા લોકો નીચે છે. · No one with exactly this spelling, but these are close.")
+                : bi(`${households} પરિવાર, ${sure.length} લોકો · ${households} households, ${sure.length} people`)}
           </p>
           <ul className="space-y-3">
-            {result.people.slice(0, shown).map((p) => (
+            {sure.slice(0, shown).map((p) => (
               <PersonCard key={p.id} p={p} />
             ))}
           </ul>
+          {likely.length > 0 && shown > sure.length && (
+            <div className={sure.length ? "mt-6" : ""}>
+              <Heading>{`મળતી જોડણી (${likely.length}) · Likely matches (${likely.length})`}</Heading>
+              <ul className="space-y-3">
+                {likely.slice(0, shown - sure.length).map((p) => (
+                  <PersonCard key={p.id} p={p} />
+                ))}
+              </ul>
+            </div>
+          )}
           {result.people.length > shown && (
-            <div className="text-center">
+            <div className="mt-3 text-center">
               <button type="button" onClick={() => setShown(shown + 100)} className="rounded-full border border-gold-300 bg-white px-4 py-2 text-sm font-semibold text-maroon-800 hover:bg-gold-100">
                 {bi(`વધુ બતાવો (${result.people.length - shown} બાકી) · Show more (${result.people.length - shown} left)`)}
               </button>

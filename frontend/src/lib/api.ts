@@ -51,6 +51,8 @@ export type MapPoint = { lat: number; lng: number; households: number; people: n
 
 export type Person = {
   anniversary_date?: string | null;
+  /** Found through a similar spelling, not exactly what was typed. */
+  likely?: boolean;
   id: string;
   household_id: string;
   member_no?: number;
@@ -189,13 +191,13 @@ export type RegisterKind = "blood" | "volunteer" | "mentor" | "elder";
 export type RegisterItem = {
   person_id: string; name?: string; name_en?: string; city?: string; note?: string; skills?: string; subjects?: string;
   needs?: string; blood_group?: string; last_donated?: string; contact_name?: string; contact?: string; active: boolean;
-  can_edit: boolean; approved?: boolean; admin?: boolean; checkins?: { at: string; by: string; note: string }[];
+  likely?: boolean; can_edit: boolean; approved?: boolean; admin?: boolean; checkins?: { at: string; by: string; note: string }[];
 };
 export type BoardKind = "news" | "event" | "business" | "job" | "scholarship";
 export type BoardItem = {
   id: string; kind: BoardKind; sub: string; title: string; body?: string; city?: string; place?: string; time?: string;
   date?: string; org?: string; trade?: string; how_to_apply?: string; link?: string; contact?: string;
   status: "pending" | "approved" | "rejected" | "removed"; review_note?: string; created_at: string; by: string; owner_pid?: string;
-  mine: boolean; can_remove: boolean; rsvp?: { yes: number; maybe: number; no: number }; my_rsvp?: string | null;
+  likely?: boolean; mine: boolean; can_remove: boolean; rsvp?: { yes: number; maybe: number; no: number }; my_rsvp?: string | null;
 };
 export type Village = { place: PlaceRef; households: number; people: number; surnames: string[] };

@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { api } from "@/lib/api";
-import { Button, inputCls } from "./ui";
+import { bi } from "@/lib/lang";
+import { SearchInput } from "./SearchBar";
+import { Button } from "./ui";
 
-type Hit = { id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; residence?: string };
+type Hit = { id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; residence?: string; likely?: boolean };
 
 /** Find a person in the directory by name (admins: the admin lookup; members: the ordinary search). */
 export default function PersonPicker({ onPick, initial = "", members = false }: { onPick: (h: Hit) => void; initial?: string; members?: boolean }) {
@@ -14,7 +16,7 @@ export default function PersonPicker({ onPick, initial = "", members = false }: 
   async function find() {
     if (!q.trim()) return;
     if (members) {
-      type P = { id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; household?: { residence?: { name_en: string } | null } };
+      type P = { likely?: boolean; id: string; full_name: string; full_name_en?: string; household_id: string; relation_en?: string; household?: { residence?: { name_en: string } | null } };
       const r = await api<{ people: P[] }>("/api/search", { query: { q } });
       setHits(r.people.slice(0, 20).map((p) => ({ ...p, residence: p.household?.residence?.name_en })));
       return;
@@ -26,17 +28,16 @@ export default function PersonPicker({ onPick, initial = "", members = false }: 
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input
+        <SearchInput
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(v) => (setQ(v), v || setHits(null))}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
               find();
             }
           }}
-          placeholder="Name in Gujarati or English"
-          className={inputCls}
+          placeholder="નામ કે #નંબર, ગુજરાતી કે અંગ્રેજીમાં · Name or #number, in Gujarati or English"
         />
         <Button type="button" kind="outline" onClick={find}>
           Find
@@ -49,6 +50,7 @@ export default function PersonPicker({ onPick, initial = "", members = false }: 
             <li key={h.id}>
               <button type="button" onClick={() => onPick(h)} className="w-full p-2 text-left hover:bg-gold-100/60">
                 {h.full_name} <span className="text-muted">· {[h.relation_en, h.residence, h.household_id].filter(Boolean).join(" · ")}</span>
+                {h.likely && <span className="text-xs text-gold-700"> ≈ {bi("મળતી જોડણી · similar spelling")}</span>}
               </button>
             </li>
           ))}

@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from functools import lru_cache
 
 from boto3.dynamodb.conditions import Key
 
-from . import auth, common, directory
-from .translit import to_latin
+from . import auth, common, directory, matching
 
 ROLES = ("pending", "member", "admin", "blocked")  # superadmin comes only from the deployment settings
 
@@ -79,7 +79,7 @@ def _all_members() -> list[dict]:
 def route_audit(event: dict, admin: dict) -> dict:
     """Activity of everyone, newest first. Filters: who (number or name), what (action), days (up to 90)."""
     qs = common.query_of(event)
-    who = qs.get("who", "").strip().lower()[:60]
+    who = matching.clean(qs.get("who", "")).strip()[:60]
     what = qs.get("what", "").strip().lower()[:40]
     days = max(1, min(int(qs.get("days") or 7) if str(qs.get("days") or "7").isdigit() else 7, 90))
     d = directory.load()
@@ -90,6 +90,7 @@ def route_audit(event: dict, admin: dict) -> dict:
     who_digits = "".join(c for c in who if c.isdigit())
     from .matrimony import is_reviewer
     see_matrimony = is_reviewer(admin)
+    who_hit = lru_cache(maxsize=None)(lambda name: matching.match(name, who))   # names repeat a lot in the log
     t = common.app_table()
     out, day = [], common.now_utc()
     for _ in range(days):
@@ -100,7 +101,7 @@ def route_audit(event: dict, admin: dict) -> dict:
                 phone = e.get("phone") or ""
                 name = names.get(phone, "")
                 if who and not ((who_digits and len(who_digits) >= 4 and who_digits in phone)
-                                or (not who_digits and who in (name.lower() + " " + to_latin(name).lower()))):
+                                or (not who_digits and who_hit(name))):
                     continue
                 if what and what not in str(e.get("action", "")).lower():
                     continue
@@ -149,7 +150,7 @@ def route_lookup(event: dict, admin: dict) -> dict:
     people, _ = directory.search(directory.load(), q, viewer=admin)
     return common.response(200, {"people": [
         {"id": p["id"], "full_name": p["full_name"], "full_name_en": p.get("full_name_en"),
-         "household_id": p["household_id"], "relation_en": p.get("relation_en"),
+         "household_id": p["household_id"], "likely": bool(p.get("likely")), "relation_en": p.get("relation_en"),
          "residence": (p["household"].get("residence") or {}).get("name_en")} for p in people[:20]]})
 
 
