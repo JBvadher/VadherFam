@@ -7,6 +7,16 @@ export type Update = { date: string; title: string; items: string[]; why?: strin
 export const UPDATES: Update[] = [
   {
     date: "2026-12-30",
+    title: "વધુ સમજદાર શોધ · Smarter search",
+    why: "નામની જોડણી અલગ હોય તો પણ વ્યક્તિ મળે. · So you find people even when a name is spelled differently.",
+    items: [
+      "મળતી જોડણી પણ બતાવે: Hemant, Himant, Haimant કે હેમંત. · Similar spellings show as likely matches: Hemant, Himant or Haimant.",
+      "દરેક શોધ ગુજરાતી અને અંગ્રેજી બંનેમાં ચાલે છે. · Every search works in both Gujarati and English.",
+      "ફિલ્ટરમાં લખીને શોધો, અને ‘બધું સાફ કરો’ બટનથી ફરી શરૂ કરો. · Type to find a choice in any filter, and start again with ‘Clear all’.",
+    ],
+  },
+  {
+    date: "2026-12-30",
     title: "430 નવા પરિવાર ઉમેરાયા · 430 new families added",
     why: "ડાભી, ગોહિલ, સિંધવ, ચાવડા, રાઠોડ, ખેર, ડોડ, ડોડીયા અને બીજા પરિવારો પણ હવે એક જ નિર્દેશિકામાં. · Dabhi, Gohil, Sindhav, Chavda, Rathod, Kher, Dod, Dodiya and other families are now in the same directory.",
     items: [

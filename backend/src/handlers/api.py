@@ -19,6 +19,7 @@ PUBLIC = {
 MEMBERS = {
     ("GET", "/api/overview"): directory.route_overview,
     ("GET", "/api/search"): directory.route_search,
+    ("GET", "/api/occupations"): directory.route_occupations,
     ("GET", "/api/person"): directory.route_person,
     ("GET", "/api/places"): directory.route_places,
     ("POST", "/api/person/save"): profiles.route_save,

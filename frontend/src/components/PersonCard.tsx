@@ -40,6 +40,7 @@ export default function PersonCard({ p }: { p: Person }) {
             {p.marital_status && <Badge tone="stone">{MARITAL[p.marital_status] ?? p.marital_status}</Badge>}
             {p.education && <Badge tone="gold">🎓 {education(p.education)}</Badge>}
             {work && <Badge tone="maroon">💼 {work}</Badge>}
+            {p.matched_by === "studies" && <Badge tone="green">અભ્યાસ પ્રમાણે · Matched by studies</Badge>}
           </div>
           <Phones phones={phones} />
         </div>

@@ -42,7 +42,7 @@ export default function Home() {
         </form>
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           {(o.terms ?? []).filter((t) => t.people > 0).slice(0, 12).map((t) => (
-            <Link key={t.code} href={`/search/?q=${encodeURIComponent(t.label_en)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
+            <Link key={t.code} href={`/search/?occ=${encodeURIComponent(t.code)}`} className="rounded-full border border-gold-300 bg-gold-100/60 px-3 py-1 text-maroon-800 hover:bg-gold-100">
               {bi(`${t.label_gu} · ${t.label_en}`)} <span className="opacity-70">({t.people})</span>
             </Link>
           ))}

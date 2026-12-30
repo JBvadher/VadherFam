@@ -72,6 +72,7 @@ export type Person = {
   marital_status?: string;
   is_deceased?: boolean;
   occupation?: string;
+  occupations?: string[];
   occupation_type?: string;
   occupation_from_list?: boolean;
   business_name?: string;
@@ -91,6 +92,7 @@ export type Person = {
   hidden?: HideGroup[];
   inlaws_text?: string | null;
   source?: string;
+  matched_by?: "work" | "studies";
   can_edit?: boolean;
   household?: { id: string; residence_text?: string; residence?: PlaceRef | null; phones: string[] };
 };
