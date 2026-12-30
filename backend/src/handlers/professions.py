@@ -300,26 +300,37 @@ def find(q: str) -> Occupation | None:
 
 # --- people ----------------------------------------------------------------------------------------
 
+# Many people share the same work line or degree, so each distinct text is worked out only once.
+
+@lru_cache(maxsize=8000)
+def _work_codes(text: str, details: str = "") -> frozenset:
+    return frozenset(o.code for o in ALL if o.in_work(text, details))
+
+
+@lru_cache(maxsize=8000)
+def _study_codes(*texts: str) -> frozenset:
+    return frozenset(o.code for o in ALL if any(o.in_studies(t) for t in texts))
+
+
 def matches(p: dict, o: Occupation, hide=frozenset()) -> str | None:
     """"work" when it is the person's work, "studies" when they only have the degree, else None.
     Details in `hide` never count, so hiding can't be worked around."""
     def val(k):
         return "" if k in hide else str(p.get(k) or "")
-    picked = [] if {"occupations", "occupation"} & set(hide) else (p.get("occupations") or [])
+    picked = [] if "occupations" in hide else (p.get("occupations") or [])
     if picked:
         if o.code in picked:
             return "work"
-    elif val("occupation_type") in o.types and o.types:
+    elif val("occupation_type") in o.types:
         return "work"
-    elif o.in_work(f"{val('occupation')} / {val('business_name')}", val("business_details")):
+    elif o.code in _work_codes(f"{val('occupation')} / {val('business_name')}", val("business_details")):
         return "work"
-    if o.in_studies(val("education")) or o.in_studies(val("education_detail")):
-        return "studies"
-    return None
+    return "studies" if o.code in _study_codes(val("education"), val("education_detail")) else None
 
 
 def codes_of_text(text: str) -> list[str]:
-    return [o.code for o in ALL if o.in_work(text)]
+    found = _work_codes(text)
+    return [o.code for o in ALL if o.code in found]
 
 
 def catalogue() -> dict:
