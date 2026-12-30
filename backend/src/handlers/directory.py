@@ -24,6 +24,7 @@ from .translit import loose_key, to_latin
 
 CACHE_SECONDS = 30
 _cache: dict = {"at": 0.0, "data": None}
+_indexed: dict = {}
 
 
 def invalidate() -> None:
@@ -80,6 +81,13 @@ def _match_latin_surnames(data: dict) -> None:
             p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
 
 
+def _index(texts: dict) -> matching.Index:
+    """Built again only when someone's details changed, not on every reload."""
+    if _indexed.get("texts") != texts:
+        _indexed.update(texts=texts, index=matching.Index(texts))
+    return _indexed["index"]
+
+
 def load(force: bool = False) -> dict:
     if not force and _cache["data"] and time.time() - _cache["at"] < CACHE_SECONDS:
         return _cache["data"]
@@ -133,7 +141,7 @@ def load(force: bool = False) -> dict:
     nums = person_numbers(base_p)
     for pid, p in data["people"].items():
         p["no"] = nums.get(pid)
-    data["index"] = matching.Index({pid: p["search_text"] for pid, p in data["people"].items() if not p.get("is_deceased")})
+    data["index"] = _index({pid: p["search_text"] for pid, p in data["people"].items() if not p.get("is_deceased")})
     data["by_no"] = {p["no"]: pid for pid, p in data["people"].items() if p.get("no")}
     _cache.update(at=time.time(), data=data)
     return data

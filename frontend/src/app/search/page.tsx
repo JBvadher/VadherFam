@@ -108,15 +108,16 @@ function Search() {
           <button className="rounded-lg bg-maroon-700 px-6 py-2.5 font-semibold text-white hover:bg-maroon-800">{bi("શોધો · Search")}</button>
         </form>
 
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
           <SearchSelect value={f.occ} onChange={set("occ")} options={occupations} placeholder="વ્યવસાય: બધા · Work: any" />
           <SearchSelect value={f.surname} onChange={set("surname")} options={surnames} placeholder="અટક: બધી · Surname: any" />
           <SearchSelect value={f.place} onChange={set("place")} options={placeOpts(overview?.places)} placeholder="ક્યાં રહે છે: બધે · Lives in: anywhere" />
           <SearchSelect value={f.native} onChange={set("native")} options={placeOpts(overview?.natives)} placeholder="વતન: બધા · Native village: any" />
         </div>
 
-        <div className="mt-4">
-          <div className={heading}>{bi("વધુ શોધાતા વ્યવસાય · Common work")}</div>
+        {/* on a phone, once a search is on, the results matter more than the shortcuts */}
+        <div className={`mt-4 ${hasQuery ? "hidden sm:block" : ""}`}>
+          <div className={heading}>{bi("મુખ્ય વ્યવસાય · Common work")}</div>
           <div className="flex flex-wrap gap-2">
             {occupations.slice(0, 10).map((t) => (
               <button key={t.value} type="button" className={chip(f.occ === t.value)} onClick={() => setF({ occ: f.occ === t.value ? "" : t.value })}>
@@ -126,7 +127,7 @@ function Search() {
           </div>
         </div>
 
-        <div className="mt-3">
+        <div className={`mt-3 ${hasQuery && !f.age_min && !f.age_max ? "hidden sm:block" : ""}`}>
           <div className={heading}>{bi("ઉંમર · Age")}</div>
           <div className="flex flex-wrap items-center gap-2">
             {AGES.map(([lo, hi, l]) => {
@@ -183,7 +184,7 @@ function Search() {
           </ul>
           {likely.length > 0 && shown > sure.length && (
             <div className={sure.length ? "mt-6" : ""}>
-              <Heading>{`મળતી જોડણી · Likely matches (${likely.length})`}</Heading>
+              <Heading>{`મળતી જોડણી (${likely.length}) · Likely matches (${likely.length})`}</Heading>
               <ul className="space-y-3">
                 {likely.slice(0, shown - sure.length).map((p) => (
                   <PersonCard key={p.id} p={p} />
