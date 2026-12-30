@@ -13,7 +13,7 @@ const TILES: [string, string, string, string, boolean?][] = [
   ["/registers/?kind=blood", "🩸", "રક્તદાતા · Blood donors", "બ્લડ ગ્રુપ અને શહેર પ્રમાણે રક્તદાતા શોધો, કે રક્તદાન કરવા તૈયારી બતાવો. · Find a donor by blood group and city, or offer to donate."],
   ["/board/?kind=news", "📰", "સમાચાર · News and notices", "બેસણાં, લગ્ન, જન્મ અને સિદ્ધિઓ. · Condolences (besnu), weddings, births and achievements."],
   ["/board/?kind=event", "📅", "કાર્યક્રમ · Events", "સમાજની સભા, તહેવાર અને રમતગમત. આવવાના હો તો જણાવો. · Samaj meetings, festivals and sports days. Say if you're coming."],
-  ["/board/?kind=business", "🏪", "વ્યવસાય · Businesses", "આપણા પરિવારોની દુકાનો અને સેવાઓ. પોતાના લોકો પાસેથી ખરીદો. · Shops and services run by our families. Buy from your own."],
+  ["/business/", "🏪", "વ્યવસાય · Businesses", "આપણા પરિવારોની દુકાનો અને સેવાઓ. પોતાના લોકો પાસેથી ખરીદો. · Shops and services run by our families. Buy from your own."],
   ["/board/?kind=job", "💼", "નોકરી · Jobs and internships", "નોકરી શોધનારા અને વિદ્યાર્થીઓ માટે સભ્યોએ મૂકેલી નોકરીઓ. · Openings posted by members, for job seekers and students."],
   ["/mentoring/", "🧑‍🏫", "માર્ગદર્શન માગો · Ask for a mentor", "કોઈ પણ વિષયમાં (ભણતર, કારકિર્દી, ધંધો, ખેતી, સરકારી કામ...) અનુભવી વ્યક્તિને પૂછો; તેઓ સ્વીકારે અને જવાબદારી લે. · On any topic (studies, career, business, farming, government work...), ask someone experienced; they accept and take responsibility."],
   ["/registers/?kind=mentor", "🎓", "માર્ગદર્શકો · Mentors", "કોઈ પણ વિષયમાં માર્ગદર્શન આપનાર: ડૉક્ટર, CA, વકીલ, ખેડૂત, વેપારી અને અન્ય. · People who will guide anyone on any topic: doctors, CAs, lawyers, farmers, traders and more."],

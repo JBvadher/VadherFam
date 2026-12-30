@@ -141,7 +141,13 @@ export const GUIDES = {
     why: "આપણા પરિવારોના વ્યવસાય: પોતાના લોકો પાસેથી ખરીદી કરી એકબીજાને આગળ વધારીએ. · Businesses run by our families: buy from our own and help each other grow.",
     start: "તમારો વ્યવસાય છે? ‘વ્યવસાય ઉમેરો’ દબાવો. · Run a business? Press ‘List a business’.",
     empty: "હજુ કોઈ વ્યવસાય નથી. તમારો વ્યવસાય પહેલો ઉમેરો! · No businesses yet. List yours first!",
-    how: ["પ્રકાર, શહેર કે નામથી શોધો. · Search by trade, city or name.", "એડમિન છાપેલી યાદીમાંથી વ્યવસાય ઉમેરી શકે, પરિવારને પૂછ્યા પછી. · Admins can add businesses from the printed list, after asking the family."],
+    how: [
+      "નામ, વસ્તુ, કામ કે શહેરથી શોધો, ગુજરાતી કે અંગ્રેજીમાં. · Search by name, product, work or city, in Gujarati or English.",
+      "અત્યારે ખુલ્લું, ઘરે ડિલિવરી, ભરતી કે સમાજ માટે ખાસ ભાવ પ્રમાણે ફિલ્ટર કરો. · Filter by open now, home delivery, hiring or a community discount.",
+      "તમારો વ્યવસાય બદલો ત્યારે એડમિન તપાસે ત્યાં સુધી જૂની વિગત દેખાય છે. · When you change your listing, the earlier version shows until an admin checks it.",
+      "થોડા સમય માટે બંધ હોય તો ‘બંધ કરો’ દબાવો; ફરી ચાલુ કરવા મંજૂરી જરૂરી નથી. · Closed for a while? Press Pause; showing it again needs no approval.",
+      "કામ સારું લાગે તો ભલામણ કરો. તમારું નામ દેખાય છે, અને ખરાબ ટિપ્પણીની જગ્યા નથી. · Recommend good work. Your name shows, and there is no place for negative comments.",
+      "એડમિન છાપેલી યાદીમાંથી વ્યવસાય ઉમેરી શકે, પરિવારને પૂછ્યા પછી. · Admins can add businesses from the printed list, after asking the family."],
   },
   job: {
     why: "નોકરી શોધતા યુવાનો અને વિદ્યાર્થીઓ માટે સમાજના લોકોની જાણમાં આવેલી નોકરીઓ. · Openings our members know of, for young people and students looking for work.",

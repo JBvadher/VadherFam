@@ -1,20 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, handleAuthError, type BoardItem, type RegisterItem } from "@/lib/api";
-import { showPhone } from "@/lib/format";
-import { waShare } from "@/lib/format";
-import { bi } from "@/lib/lang";
-import { Alert, Badge, Button, Card, Heading, inputCls } from "./ui";
+import type { Business } from "@/lib/business";
+import { showPhone, telLink, waShare } from "@/lib/format";
+import { bi, NameText } from "@/lib/lang";
+import { rank } from "@/lib/match";
+import { both, occupationOptions, useOccupations } from "@/lib/occupations";
+import BusinessDetails from "./BusinessDetails";
+import { ClearAll, SearchInput } from "./SearchBar";
+import SearchSelect from "./SearchSelect";
+import { Alert, Badge, Button, Card, Heading, inputCls, LinkButton } from "./ui";
+
+type Pending = (BoardItem & { ver?: undefined }) | Business;
+const isBiz = (p: Pending): p is Business => p.kind === "business";
+
+/** Which details of a live listing the family wants to change. */
+const changed = (p: Business) => {
+  const empty = (x: unknown) => x == null || x === "" || x === false || (Array.isArray(x) && !x.length);
+  return Object.entries(p.before ?? {}).filter(([k, was]) => {
+    const now = p[k as keyof Business];
+    return k !== "owner_pids" && !(empty(was) && empty(now)) && JSON.stringify(was) !== JSON.stringify(now);
+  }).map(([k]) => k);
+};
 
 /** Board posts waiting for an admin: approve, or reject with a reason the member sees. */
 export function PendingPosts({ onCount }: { onCount?: (n: number) => void }) {
-  const [items, setItems] = useState<BoardItem[]>([]);
+  const [items, setItems] = useState<Pending[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const load = useCallback(() => {
-    api<{ items: BoardItem[] }>("/api/admin/board")
+    api<{ items: Pending[] }>("/api/admin/board")
       .then((r) => {
         setItems(r.items);
         onCount?.(r.items.length);
@@ -23,9 +40,9 @@ export function PendingPosts({ onCount }: { onCount?: (n: number) => void }) {
   }, [onCount]);
   useEffect(load, [load]);
   if (items.length === 0) return null;
-  const review = async (id: string, decision: string) => {
+  const review = async (id: string, decision: string, ver?: number) => {
     setErr("");
-    await api("/api/admin/board/review", { body: { id, decision, note: notes[id] ?? "" } }).catch((e) => setErr(e.message));
+    await api("/api/admin/board/review", { body: { id, decision, ver, note: notes[id] ?? "" } }).catch((e) => setErr(e.message));
     load();
   };
   return (
@@ -43,12 +60,21 @@ export function PendingPosts({ onCount }: { onCount?: (n: number) => void }) {
               </span>
             </div>
             <div className="font-semibold">{p.title}</div>
-            {p.date && <div>📅 {p.date}</div>}
-            {p.body && <p className="mt-1 whitespace-pre-wrap">{p.body}</p>}
+            {isBiz(p) ? (
+              <div className="mt-2">
+                {p.is_edit && <p className="mb-2 font-semibold text-gold-700">{bi("ચાલુ વ્યવસાયમાં ફેરફાર · Change to a live listing")}: {changed(p).map((k) => <Badge key={k} tone="stone">{k}</Badge>)}</p>}
+                <BusinessDetails b={p} />
+              </div>
+            ) : (
+              <>
+                {p.date && <div>📅 {p.date}</div>}
+                {p.body && <p className="mt-1 whitespace-pre-wrap">{p.body}</p>}
+              </>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button onClick={() => review(p.id, "approve")}>✓ Approve</Button>
+              <Button onClick={() => review(p.id, "approve", p.ver)}>✓ Approve</Button>
               <input className={`${inputCls} max-w-xs`} placeholder="Reason, if not approving" value={notes[p.id] ?? ""} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} />
-              <Button kind="danger" onClick={() => review(p.id, "reject")}>
+              <Button kind="danger" onClick={() => review(p.id, "reject", p.ver)}>
                 Not approve
               </Button>
             </div>
@@ -141,54 +167,61 @@ export function WaitingVolunteers({ onCount }: { onCount?: (n: number) => void }
   );
 }
 
-type Suggestion = { person_id: string; name: string; text: string; business_name: string; work_place: string; residence?: { name_en: string } | null; phones: string[] };
+type Suggestion = { person_id: string; name: string; name_en?: string; text: string; occupations: string[]; residence?: { name_gu: string; name_en: string } | null; phones: string[] };
 
 /** Work lines from the printed list that look like a business. An admin checks with the family, then adds it. */
 export function BusinessSuggestions() {
   const [items, setItems] = useState<Suggestion[] | null>(null);
-  const [edit, setEdit] = useState<Record<string, { title: string; trade: string; city: string; contact: string }>>({});
+  const [q, setQ] = useState("");
+  const [occ, setOcc] = useState("");
+  const [shown, setShown] = useState(40);
   const [err, setErr] = useState("");
-  const load = useCallback(() => {
+  const cat = useOccupations();
+  useEffect(() => {
     api<{ items: Suggestion[] }>("/api/admin/business-suggestions").then((r) => setItems(r.items)).catch((e) => handleAuthError(e) || setErr(e.message));
   }, []);
-  useEffect(load, [load]);
-  const add = async (s: Suggestion) => {
-    setErr("");
-    const v = edit[s.person_id] ?? { title: s.business_name || s.text, trade: "", city: s.residence?.name_en ?? "", contact: s.phones[0] ?? "" };
-    await api("/api/admin/business-from-list", { body: { person_id: s.person_id, ...v } }).catch((e) => setErr(e.message));
-    load();
+  const counts = useMemo(() => {
+    const n: Record<string, number> = {};
+    items?.forEach((s) => s.occupations.forEach((c) => (n[c] = (n[c] ?? 0) + 1)));
+    return n;
+  }, [items]);
+  const rows = useMemo(
+    () => rank((items ?? []).filter((s) => !occ || s.occupations.includes(occ)), (s) => [s.name, s.name_en, s.text, s.residence?.name_gu, s.residence?.name_en, s.phones.join(" ")].filter(Boolean).join(" "), q),
+    [items, occ, q],
+  );
+  const label = (c: string) => {
+    const o = cat?.items.find((x) => x.code === c);
+    return o ? both(o) : c;
   };
   return (
     <Card>
       <Heading>{`યાદીમાંથી વ્યવસાય · Businesses from the family list${items ? ` (${items.length})` : ""}`}</Heading>
       <p className="mb-3 text-sm text-muted">
-        {bi("છાપેલી યાદીમાં વ્યવસાય જેવી લાગતી કામની વિગતો. પરિવારને પૂછીને નામ સુધારો, પછી ઉમેરો; ઉમેર્યા પછી જ સભ્યો જુએ છે. · Work lines from the printed list that look like a business. Check with the family, correct the name, then add it; members see it only after you add it.")}
+        {bi("છાપેલી યાદીમાં વ્યવસાય જેવી લાગતી કામની વિગતો. પરિવારને પૂછીને ઉમેરો; ઉમેર્યા પછી જ સભ્યો જુએ છે. · Work lines from the printed list that look like a business. Check with the family, then add it; members see it only after you add it.")}
       </p>
       {err && <Alert>{err}</Alert>}
+      <ClearAll show={!!(q || occ)} onClear={() => (setQ(""), setOcc(""))} />
+      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <SearchInput value={q} onChange={setQ} placeholder="નામ, કામ, શહેર · Name, work, city" />
+        <SearchSelect options={occupationOptions(cat, counts).filter((o) => o.count)} value={occ} onChange={setOcc} placeholder="કામ: બધા · Work: all" />
+      </div>
       {items && items.length === 0 && <p className="text-sm text-muted">{bi("બધું જોવાઈ ગયું. · Nothing left to check.")}</p>}
-      <ul className="space-y-3">
-        {items?.map((s) => {
-          const v = edit[s.person_id] ?? { title: s.business_name || s.text, trade: "", city: s.residence?.name_en ?? "", contact: s.phones[0] ?? "" };
-          const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setEdit({ ...edit, [s.person_id]: { ...v, [k]: e.target.value } });
-          return (
-            <li key={s.person_id} className="rounded-lg border border-gold-300 bg-white p-3 text-sm">
-              <div className="mb-2">
-                <Link href={`/person/?id=${encodeURIComponent(s.person_id)}`} className="font-semibold underline">{s.name}</Link>
-                <span className="text-muted"> · {s.text}</span>
+      <ul className="divide-y divide-gold-100 text-sm">
+        {rows.slice(0, shown).map(({ row: s }) => (
+          <li key={s.person_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <div className="min-w-0 flex-1">
+              <Link href={`/person/?id=${encodeURIComponent(s.person_id)}`} className="font-semibold underline"><NameText gu={s.name} en={s.name_en} /></Link>
+              <div className="text-muted">{s.text}{s.residence ? <> · {bi(`${s.residence.name_gu} · ${s.residence.name_en}`)}</> : ""}</div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {s.occupations.map((c) => <Badge key={c} tone="maroon">{label(c)}</Badge>)}
+                {s.phones.map((p) => <a key={p} className="underline" href={telLink(p)}>📞 {showPhone(p)}</a>)}
               </div>
-              <div className="grid gap-2 sm:grid-cols-4">
-                <input className={inputCls} value={v.title} onChange={set("title")} placeholder="Business name" />
-                <input className={inputCls} value={v.trade} onChange={set("trade")} placeholder="e.g. Borewell" />
-                <input className={inputCls} value={v.city} onChange={set("city")} placeholder="City" />
-                <input className={inputCls} value={v.contact} onChange={set("contact")} placeholder="98xxx xxxxx" />
-              </div>
-              <Button className="mt-2" kind="outline" onClick={() => add(s)}>
-                {bi("+ વ્યવસાયમાં ઉમેરો · Add to businesses")}
-              </Button>
-            </li>
-          );
-        })}
+            </div>
+            <LinkButton kind="outline" href={`/business/edit/?owner=${encodeURIComponent(s.person_id)}`}>+ વ્યવસાયમાં ઉમેરો · Add to businesses</LinkButton>
+          </li>
+        ))}
       </ul>
+      {rows.length > shown && <Button kind="ghost" onClick={() => setShown(shown + 40)}>{`વધુ બતાવો (${rows.length - shown}) · Show more (${rows.length - shown})`}</Button>}
     </Card>
   );
 }

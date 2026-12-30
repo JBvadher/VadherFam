@@ -73,6 +73,7 @@ export type Person = {
   is_deceased?: boolean;
   occupation?: string;
   occupations?: string[];
+  occupation_labels?: string[];
   occupation_type?: string;
   occupation_from_list?: boolean;
   business_name?: string;

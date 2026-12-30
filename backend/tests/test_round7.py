@@ -39,11 +39,11 @@ def test_business_on_own_profile_only(api):
     biz = {"kind": "business", "sub": "shop", "title": "Test hardware", "contact": "9800000399"}
     assert call(api_mod, "POST", "/api/board/post", {**biz, "owner_pid": "T-02-01"}, token=me)[0] == 403
     assert call(api_mod, "POST", "/api/board/post", {**biz, "owner_pid": "T-01-02"}, token=me)[0] == 200   # own family
-    mine = call(api_mod, "GET", "/api/board", token=me, qs={"kind": "business", "person": "T-01-02"})[1]["items"]
-    assert len(mine) == 1 and mine[0]["owner_pid"] == "T-01-02" and mine[0]["status"] == "pending"
+    mine = call(api_mod, "GET", "/api/business", token=me, qs={"person": "T-01-02"})[1]["items"]
+    assert len(mine) == 1 and mine[0]["owners"][0]["id"] == "T-01-02" and mine[0]["status"] == "pending"
     # others see it only after an admin approves it
-    assert call(api_mod, "GET", "/api/board", token=other, qs={"kind": "business", "person": "T-01-02"})[1]["items"] == []
-    assert call(api_mod, "GET", "/api/board", token=me, qs={"kind": "business", "person": "T-02-01"})[1]["items"] == []
+    assert call(api_mod, "GET", "/api/business", token=other, qs={"person": "T-01-02"})[1]["items"] == []
+    assert call(api_mod, "GET", "/api/business", token=me, qs={"person": "T-02-01"})[1]["items"] == []
 
 
 def test_matrimony_says_why_it_is_closed(api):

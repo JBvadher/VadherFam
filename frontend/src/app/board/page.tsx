@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, handleAuthError, isAdmin, type BoardItem, type BoardKind } from "@/lib/api";
+import { api, go, handleAuthError, isAdmin, type BoardItem, type BoardKind } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone, telLink, waLink } from "@/lib/format";
 import { bi } from "@/lib/lang";
@@ -11,10 +11,9 @@ import { ClearAll, LikelyTag, SearchInput } from "@/components/SearchBar";
 import { Empty, HowItWorks, Intro } from "@/components/Guide";
 import PostForm, { SUBS } from "@/components/PostForm";
 
-const KINDS: Record<BoardKind, { gu: string; en: string; sub: string; post: string; empty: string }> = {
+const KINDS: Record<Exclude<BoardKind, "business">, { gu: string; en: string; sub: string; post: string; empty: string }> = {
   news: { gu: "સમાચાર", en: "News and notices", sub: "Condolences, weddings, births and achievements from our families. An admin checks each post first.", post: "+ સમાચાર મૂકો · Post news", empty: "No news yet." },
   event: { gu: "કાર્યક્રમ", en: "Events", sub: "Samaj meetings, festivals and sports days. Tell the organisers if you're coming.", post: "+ કાર્યક્રમ ઉમેરો · Add an event", empty: "No events yet." },
-  business: { gu: "વ્યવસાય", en: "Businesses", sub: "Shops and services run by our families. Buy from your own.", post: "+ વ્યવસાય ઉમેરો · List a business", empty: "No businesses listed yet." },
   job: { gu: "નોકરી", en: "Jobs and internships", sub: "Openings posted by members. Apply through the person who posted it.", post: "+ નોકરી મૂકો · Post an opening", empty: "No openings right now." },
   scholarship: { gu: "શિષ્યવૃત્તિ", en: "Scholarships", sub: "Scholarships and fee help for students. Check the deadline and apply.", post: "+ શિષ્યવૃત્તિ ઉમેરો · Add a scholarship", empty: "No scholarships listed yet." },
 };
@@ -25,7 +24,10 @@ const dateText = (d?: string) => (d ? new Date(d + "T00:00:00").toLocaleDateStri
 function Board() {
   const { ok, member } = useRequireMember();
   const raw = useSearchParams().get("kind") ?? "news";
-  const kind: BoardKind = raw in KINDS ? (raw as BoardKind) : "news";
+  const kind = raw in KINDS ? (raw as keyof typeof KINDS) : "news";
+  useEffect(() => {
+    if (raw === "business") go("/business/"); // its old address
+  }, [raw]);
   const k = KINDS[kind];
   const [items, setItems] = useState<BoardItem[] | null>(null);
   const [subs, setSubs] = useState<string[]>([]);

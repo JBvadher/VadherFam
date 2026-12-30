@@ -1,5 +1,5 @@
-"""Community board: news (condolences, weddings, births, achievements), events with RSVP, members'
-businesses, jobs and internships, and scholarships.
+"""Community board: news (condolences, weddings, births, achievements), events with RSVP, jobs and internships,
+and scholarships. Business listings share the table and the approval list; see business.py.
 
 Members post; an admin approves before others see it (an admin's own post shows at once). The poster or an
 admin can take a post down. Nothing is deleted from the table: a removed post keeps its row for the record.
@@ -12,12 +12,12 @@ import re
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
-from . import common, directory, matching
+from . import business, common, directory, matching
 
 KINDS = {
     "news": {"condolence", "wedding", "birth", "achievement", "other"},
     "event": {"meeting", "festival", "sports", "other"},
-    "business": {"shop", "service", "manufacturing", "farming", "other"},
+    "business": business.SUBS,
     "job": {"job", "internship"},
     "scholarship": {"scholarship", "fee_help", "other"},
 }
@@ -94,9 +94,11 @@ def route_list(event: dict, member: dict) -> dict:
             continue
         if row.get("status") != "approved" and not (admin or row.get("by") == member["phone"]):
             continue
+        if row.get("paused"):
+            continue
         if city and not matching.match(row.get("city"), city):
             continue
-        if person and person not in (row.get("owner_pid"), row.get("source_pid")):
+        if person and person not in business.owners_of(row):
             continue
         out.append(_out(d, row, member))
     if text:
@@ -112,17 +114,8 @@ def route_list(event: dict, member: dict) -> dict:
 
 def route_post(event: dict, member: dict) -> dict:
     data = common.body_of(event)
-    extra = None
-    owner = str(data.get("owner_pid") or "")
-    if owner:   # a business on someone's own profile: only for yourself or your family
-        p = directory.load()["people"].get(owner)
-        if not p or not directory.can_edit_person(member, p):
-            return common.response(403, {"error": "You can add a business only for yourself or your own family."})
-        extra = {"owner_pid": owner}
-    return _create(data, member, extra)
-
-
-def _create(data: dict, member: dict, extra: dict | None = None) -> dict:
+    if data.get("kind") == "business":
+        return business.save({**data, "id": None}, member)
     kind, sub = str(data.get("kind", "")), str(data.get("sub", ""))
     if kind not in KINDS or sub not in KINDS[kind]:
         return common.response(400, {"error": "Please choose what kind of post this is."})
@@ -142,7 +135,7 @@ def _create(data: dict, member: dict, extra: dict | None = None) -> dict:
         contact = common.phone_digits(str(data["contact"])) or ""
         if not contact:
             return common.response(400, {"error": "Please check the contact number."})
-    if kind in ("business", "job") and not contact and not link and not item["how_to_apply"]:
+    if kind == "job" and not contact and not link and not item["how_to_apply"]:
         return common.response(400, {"error": "Please say how people can reach you."})
     if common.hit_limit(f"post#{member['phone']}", PER_DAY, 86400):
         return common.response(429, {"error": "You have posted a lot today. Please try again tomorrow."})
@@ -150,7 +143,7 @@ def _create(data: dict, member: dict, extra: dict | None = None) -> dict:
     admin = common.is_admin(member)
     item.update(pk="post", sk=f"{now}#{os.urandom(3).hex()}", kind=kind, sub=sub, date=date, link=link,
                 contact=contact, by=member["phone"], by_pid=member.get("person_id"), created_at=now,
-                status="approved" if admin else "pending", **(extra or {}))
+                status="approved" if admin else "pending")
     if admin:
         item.update(reviewed_by=member["phone"], review_note="Posted by an admin")
     _t().put_item(Item=item)
@@ -193,13 +186,15 @@ def route_rsvp(event: dict, member: dict) -> dict:
 
 def route_pending(event: dict, admin: dict) -> dict:
     d = directory.load()
-    return common.response(200, {"items": [_out(d, r, admin) for r in _rows("post") if r.get("status") == "pending"]})
+    return common.response(200, {"items": [
+        business.pending_out(d, r, admin) if r.get("kind") == "business" else _out(d, r, admin)
+        for r in _rows("post") if r.get("status") == "pending" or (r.get("draft") and r.get("status") == "approved")]})
 
 
 def route_review(event: dict, admin: dict) -> dict:
     data = common.body_of(event)
     row = _get(str(data.get("id", "")))
-    if not row or row.get("status") != "pending":
+    if not row or not (row.get("status") == "pending" or (row.get("draft") and row.get("status") == "approved")):
         return common.response(400, {"error": "This post is not waiting for approval."})
     decision = data.get("decision")
     note = str(data.get("note", "")).strip()[:300]
@@ -207,51 +202,13 @@ def route_review(event: dict, admin: dict) -> dict:
         return common.response(400, {"error": "Please give the reason, so the member knows."})
     if decision not in ("approve", "reject"):
         return common.response(400, {"error": "Bad request."})
+    if data.get("ver") is not None and data["ver"] != int(row.get("ver", 0)):   # changed after the admin opened it
+        return common.response(409, BUSY)
+    if row.get("kind") == "business":
+        return business.review(row, decision == "approve", note, admin)
     row.update(status="approved" if decision == "approve" else "rejected", review_note=note,
                reviewed_by=admin["phone"], reviewed_at=common.now_utc().isoformat())
     if not _save(row):
         return common.response(409, BUSY)
     common.audit(admin["phone"], f"post_{row['status']}", row["sk"])
     return common.response(200, {"status": row["status"]})
-
-
-# --- businesses from the printed family list ---------------------------------------------------
-
-BUSINESS_HINTS = ("business", "shop", "store", "traders", "trading", "agency", "agencies", "industries", "enterprise",
-                  "borewell", "boring", "drilling", "transport", "contractor", "dealer", "works", "hardware",
-                  "વ્યવસાય", "ધંધો", "દુકાન", "સ્ટોર", "ટ્રેડર્સ", "એજન્સી", "ઇન્ડસ્ટ્રીઝ", "બોરવેલ", "બોરીંગ", "ટ્રાન્સપોર્ટ",
-                  "કોન્ટ્રાક્ટર", "ડીલર", "વર્કસ", "હાર્ડવેર", "એન્ટરપ્રાઇઝ",
-                  "બોરિંગ", "ટયુબવેલ", "એન્ટરપ્રાઈઝ", "એન્જીનિયરિંગ", "એન્જીનીયરીંગ", "કોન્ટ્રાકટર", "ઈન્ટરનેશનલ",
-                  "પાયલિંગ", "ડેરી", "પંપ")
-
-
-def route_business_suggestions(event: dict, admin: dict) -> dict:
-    """Work lines from the family list that look like a business. Nothing shows to members until an admin
-    adds it (after checking with the family)."""
-    d = directory.load()
-    added = {r.get("source_pid") for r in _rows("post") if r.get("kind") == "business" and r.get("status") != "removed"}
-    out = []
-    for p in d["people"].values():
-        if p.get("is_deceased") or p["id"] in added:
-            continue
-        text = " ".join(str(p.get(k) or "") for k in ("business_name", "business_details", "occupation"))
-        likely = p.get("occupation_type") == "business" or bool(p.get("business_name")) or \
-            any(h in text.lower() for h in BUSINESS_HINTS)
-        if not text.strip() or not likely:
-            continue
-        h = d["households"].get(p.get("household_id", ""), {})
-        out.append({"person_id": p["id"], "name": p.get("full_name"), "text": text.strip(),
-                    "business_name": p.get("business_name") or "", "work_place": p.get("work_place") or "",
-                    "residence": directory.place_label(d, h.get("residence_place_id")),
-                    "phones": directory.family_phones(d, h, admin)})
-    out.sort(key=lambda r: r["name"] or "")
-    return common.response(200, {"items": out})
-
-
-def route_business_from_list(event: dict, admin: dict) -> dict:
-    data = common.body_of(event)
-    pid = str(data.get("person_id", ""))
-    if pid not in directory.load()["people"]:
-        return common.response(404, {"error": "Not found."})
-    fields = {k: data.get(k, "") for k in ("title", "trade", "city", "body", "contact", "link")}
-    return _create({**fields, "kind": "business", "sub": str(data.get("sub") or "service")}, admin, {"source_pid": pid})

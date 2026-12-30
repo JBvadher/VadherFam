@@ -110,10 +110,10 @@ export const FEATURES: Feature[] = [
     cta: "કાર્યક્રમ · Events",
   },
   {
-    id: "business", icon: "🏪", who: "member", effort: "regular", href: "/board/?kind=business",
+    id: "business", icon: "🏪", who: "member", effort: "regular", href: "/business/",
     title: "તમારો વ્યવસાય ઉમેરો · List your business",
     why: "પોતાના લોકો પાસેથી ખરીદી કરવાથી આખો સમાજ આગળ વધે. · Buying from our own helps the whole community grow.",
-    how: ["તમારી પ્રોફાઇલમાં ‘વ્યવસાય’ વિભાગમાં ‘+ વ્યવસાય ઉમેરો’ દબાવો. · On your profile, press ‘+ Add a business’ under Businesses.", "નામ, પ્રકાર, શહેર અને સંપર્ક લખો; એડમિન તપાસે પછી દેખાશે. · Add the name, trade, city and contact; it shows after an admin checks it."],
+    how: ["તમારી પ્રોફાઇલમાં ‘વ્યવસાય’ વિભાગમાં ‘+ વ્યવસાય ઉમેરો’ દબાવો. · On your profile, press ‘+ Add a business’ under Businesses.", "નામ, કામ, શહેર અને સંપર્ક લખો; ભાવ, સમય અને ફોટો પણ ઉમેરી શકો. એડમિન તપાસે પછી દેખાશે. · Add the name, work, city and contact, and prices, hours and photos if you like. It shows after an admin checks it."],
     nudge: "તમારી દુકાન કે સેવા વિશે સમાજને ખબર છે? · Does the community know about your shop or service?",
     cta: "વ્યવસાય · Businesses",
   },

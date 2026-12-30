@@ -7,6 +7,17 @@ export type Update = { date: string; title: string; items: string[]; why?: strin
 export const UPDATES: Update[] = [
   {
     date: "2026-12-30",
+    title: "વ્યવસાય વિભાગ નવો, અને કામ પ્રમાણે સાચી શોધ · A new business section, and correct search by work",
+    why: "પોતાના લોકોનો ધંધો સહેલાઈથી મળે, અને દરેકનું કામ સાચી જગ્યાએ દેખાય. · So our own businesses are easy to find, and everyone's work shows in the right place.",
+    items: [
+      "વ્યવસાયમાં હવે ફોટો, ભાવ, સમય, સરનામું, ઘરે ડિલિવરી, ભરતી અને બીજું ઘણું ઉમેરી શકાય. · Listings can now have photos, prices, hours, address, home delivery, hiring and much more.",
+      "સારા કામની ભલામણ કરો, અને WhatsApp પર શેર કરો. · Recommend good work, and share a listing on WhatsApp.",
+      "CNC મશીનનું કામ ભૂલથી CA માં દેખાતું હતું; એ અને એવી બીજી ભૂલો સુધારી. · CNC machine work was wrongly shown under CA; that and similar mistakes are fixed.",
+      "પ્રોફાઇલમાં 130 કામની યાદીમાંથી તમારું કામ શોધીને પસંદ કરો. · On your profile, search and choose your work from a list of 130 occupations.",
+    ],
+  },
+  {
+    date: "2026-12-30",
     title: "વધુ સમજદાર શોધ · Smarter search",
     why: "નામની જોડણી અલગ હોય તો પણ વ્યક્તિ મળે. · So you find people even when a name is spelled differently.",
     items: [

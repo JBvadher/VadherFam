@@ -1,7 +1,7 @@
 """Single entry point for the HTTP API."""
 from __future__ import annotations
 
-from . import (admin, auth, board, common, community, directory, helpreq, invites, matrimony, mentoring, passwords, profiles, registers, tree,
+from . import (admin, auth, board, business, common, community, directory, helpreq, invites, matrimony, mentoring, passwords, profiles, registers, tree,
                villages)
 
 PUBLIC = {
@@ -42,6 +42,15 @@ MEMBERS = {
     ("POST", "/api/board/post"): board.route_post,
     ("POST", "/api/board/remove"): board.route_remove,
     ("POST", "/api/board/rsvp"): board.route_rsvp,
+    ("GET", "/api/business"): business.route_list,
+    ("GET", "/api/business/one"): business.route_one,
+    ("GET", "/api/business/start"): business.route_start,
+    ("GET", "/api/business/photo"): business.route_photo,
+    ("POST", "/api/business/photo"): business.route_photo_add,
+    ("POST", "/api/business/save"): business.route_save,
+    ("POST", "/api/business/pause"): business.route_pause,
+    ("POST", "/api/business/remove"): business.route_remove,
+    ("POST", "/api/business/recommend"): business.route_recommend,
     ("GET", "/api/villages"): villages.route_list,
     ("GET", "/api/tree"): tree.route_tree,
     ("POST", "/api/tree/request"): tree.route_request,
@@ -85,8 +94,7 @@ ADMINS = {
     ("POST", "/api/admin/help/close"): helpreq.route_close,
     ("GET", "/api/admin/board"): board.route_pending,
     ("GET", "/api/admin/volunteers"): registers.route_volunteers_waiting,
-    ("GET", "/api/admin/business-suggestions"): board.route_business_suggestions,
-    ("POST", "/api/admin/business-from-list"): board.route_business_from_list,
+    ("GET", "/api/admin/business-suggestions"): business.route_suggestions,
     ("POST", "/api/admin/volunteers/approve"): registers.route_approve_volunteer,
     ("POST", "/api/admin/board/review"): board.route_review,
     ("POST", "/api/admin/village"): villages.route_save,
