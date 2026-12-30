@@ -50,6 +50,7 @@ RESIDENCE_PLACES = [   # first match wins, so towns come before the district cit
     (r"સાણંદ", "sanand"),
     (r"અમદાવાદ|કાશીન્દ્રા", "ahmedabad"),
     (r"કુવાડવા", "kuvadva"),
+    (r"ત્રંબા", "tramba"),
     (r"ન્યુ મુંબઈ|નવી મુંબઈ", "navi-mumbai"),
     (r"સુરત", "surat"),
 ]
@@ -69,7 +70,7 @@ def residence_place(text: str) -> str | None:
     now = re.search(r"હાલ\s*:?\s*(.+)", text or "")
     if now:
         return match(now.group(1), RESIDENCE_PLACES)
-    if re.search(r"ભુપગઢ[.\s)]*$", text or ""):
+    if "ભુપગઢ" in (text or ""):
         return "bhupgadh"
     return match(text, RESIDENCE_PLACES)
 

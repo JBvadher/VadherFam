@@ -68,7 +68,7 @@ Looks up each family's address with Amazon Location Service (a few paise per add
 in DynamoDB. Run again after importing a new list. New addresses typed on the website are looked up automatically.
 
 ```bash
-python scripts/geocode_households.py --table "$DIR_TABLE"
+APP_TABLE="$APP_TABLE" python scripts/geocode_households.py --table "$DIR_TABLE"
 ```
 
 ### Adding another list later
@@ -78,7 +78,7 @@ python scripts/geocode_households.py --table "$DIR_TABLE"
 ```bash
 python scripts/import_directory.py ../data/private/<new-list>.json --table "$DIR_TABLE" --new-only
 python scripts/import_directory.py ../data/private/<new-list>.json --table "$DIR_TABLE" --app-table "$APP_TABLE" --new-only --apply
-python scripts/geocode_households.py --table "$DIR_TABLE"    # only looks up families without a position
+APP_TABLE="$APP_TABLE" python scripts/geocode_households.py --table "$DIR_TABLE"    # only looks up families without a position
 ```
 
 ## 5. Website on GitHub Pages (https://jbvadher.github.io/VadherFam/)
