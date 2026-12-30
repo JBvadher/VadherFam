@@ -8,7 +8,7 @@ Rows in the directory table:
   PERSON#<id> / EDIT     changes made on the website; laid over the PERSON row, never touched by the import
   PERSON#<id> / GEO      map position of the person's own address (when it differs from the household's)
   HH#<id>     / HH, EDIT, GEO   the same for households
-  PHONE#<digits> / PHONE numbers printed in the list;  PLACE#, TERM#  reference data
+  PHONE#<digits> / PHONE numbers printed in the list;  PLACE#  reference data
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from collections import defaultdict
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from . import common
+from . import common, professions
 from .translit import loose_key, to_latin
 
 CACHE_SECONDS = 30
@@ -92,7 +92,7 @@ def load(force: bool = False) -> dict:
             break
         kwargs["ExclusiveStartKey"] = page["LastEvaluatedKey"]
     base_p, base_h, edits, geos = {}, {}, {}, {}
-    data = {"people": {}, "households": {}, "places": {}, "terms": [], "phones": defaultdict(list)}
+    data = {"people": {}, "households": {}, "places": {}, "phones": defaultdict(list)}
     for it in items:
         pk, kind = str(it.get("pk", "")), it.get("sk")
         if kind == "PERSON":
@@ -105,8 +105,6 @@ def load(force: bool = False) -> dict:
             geos[pk] = it
         elif kind == "PLACE":
             data["places"][it["id"]] = it
-        elif kind == "TERM":
-            data["terms"].append(it)
         elif pk.startswith("PHONE#"):
             data["phones"][it["household_id"]].append(it.get("display", ""))
     for hid, h in base_h.items():
@@ -185,6 +183,8 @@ def search_text(p: dict, h: dict, data: dict) -> str:
     native = place_label(data, h.get("native_place_id"))
     parts = [name, name_en, loose_key(name_en), p.get("education"), p.get("education_detail"), p.get("occupation"),
              p.get("occupation_type"), p.get("business_name"), p.get("business_details"), p.get("work_place"),
+             *[x for c in p.get("occupations") or [] if c in professions.BY_CODE
+               for x in (professions.BY_CODE[c].label_gu, professions.BY_CODE[c].label_en)],
              p.get("address_text"), p.get("city"),
              h.get("residence_text") if h.get("show_address") else "",
              to_latin(h.get("residence_text") or "") if h.get("show_address") else "",
@@ -214,7 +214,7 @@ def can_edit_person(member: dict, p: dict) -> bool:
 
 PERSON_FIELDS = ("id", "no", "household_id", "member_no", "full_name", "full_name_en", "surname", "first_name",
                  "father_or_husband", "relation_to_head", "relation_en", "gender", "birth_year", "education",
-                 "education_detail", "marital_status", "is_deceased", "occupation", "occupation_type",
+                 "education_detail", "marital_status", "is_deceased", "occupation", "occupations", "occupation_type",
                  "occupation_from_list", "business_name", "business_details", "work_place", "mobile", "whatsapp",
                  "email", "blood_group", "about", "address_text", "city", "country", "source", "inlaws_text")
 PRIVATE_FIELDS = ("birth_date", "anniversary_date", "hide_contact", "hidden", "show_address", "show_contact")
@@ -224,7 +224,7 @@ HIDE_GROUPS = {
     "contact": CONTACT_FIELDS,
     "birth": ("birth_year", "birth_date", "anniversary_date"),
     "address": ("address_text",),   # city, state and country always show; only the full address can be hidden
-    "work": ("occupation", "occupation_type", "occupation_from_list", "business_name", "business_details", "work_place"),
+    "work": ("occupation", "occupations", "occupation_type", "occupation_from_list", "business_name", "business_details", "work_place"),
     "education": ("education", "education_detail"),
     "inlaws": ("inlaws_text",),
     "about": ("about",),
@@ -259,6 +259,8 @@ def hidden_fields(p: dict) -> set[str]:
     numbers of anyone under 20 (or whose age isn't known). Decided by age each time, so it ends at 20."""
     one_by_one = {x for x in (p.get("hidden") or []) if x in HIDEABLE_FIELDS}
     out = {f for g in hidden_groups(p) for f in HIDE_GROUPS.get(g, ())} | one_by_one
+    if "occupation" in out:   # the picked occupations say the same thing as the line of text
+        out.add("occupations")
     if not p.get("show_address"):
         out.add("address_text")
     a = _age(p)
@@ -356,29 +358,8 @@ def _is_latin(s: str) -> bool:
     return all(32 <= ord(c) < 127 for c in s)
 
 
-def find_term(q: str, terms: list[dict]) -> dict | None:
-    v = q.strip().lower()
-    if not v:
-        return None
-    for t in terms:
-        words = {t["code"], t["label_en"].lower(), t["label_gu"], *[s.lower() for s in t.get("synonyms", [])]}
-        if v in words:
-            return t
-    return None
-
-
-def _word_match(text: str, word: str) -> bool:
-    w = word.lower()
-    if _is_latin(w) and len(re.sub(r"[^a-z]", "", w)) <= 3:
-        return re.search(rf"(^|[^a-z0-9.]){re.escape(w)}([^a-z0-9.]|$)", text) is not None
-    return w in text
-
-
-def work_text(p: dict) -> str:
-    hide = hidden_fields(p)
-    p = {k: v for k, v in p.items() if k not in hide}
-    return " ".join(str(p.get(k) or "") for k in ("occupation", "occupation_type", "business_name",
-                                                   "business_details", "education", "education_detail")).lower()
+def find_term(q: str) -> professions.Occupation | None:
+    return professions.find(q)
 
 
 def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None) -> bool:
@@ -391,7 +372,7 @@ def phone_matches(data: dict, p: dict, h: dict, digits: str, viewer: dict | None
     return any(n and digits in n for n in nums)
 
 
-FILTERS = ("gender", "age_min", "age_max", "marital", "blood", "work", "native", "edu")
+FILTERS = ("gender", "age_min", "age_max", "marital", "blood", "work", "native", "edu", "occ")
 
 
 def _passes(p: dict, h: dict, f: dict) -> bool:
@@ -417,6 +398,10 @@ def _passes(p: dict, h: dict, f: dict) -> bool:
         return False
     if f.get("native") and h.get("native_place_id") != f["native"]:
         return False
+    if f.get("occ"):
+        o = professions.BY_CODE.get(f["occ"])
+        if not o or not professions.matches(p, o, hide):
+            return False
     if f.get("edu"):
         e = "" if "education" in hide else f"{p.get('education') or ''} {p.get('education_detail') or ''}".lower()
         if f["edu"].lower() not in e:
@@ -436,9 +421,10 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
     digits = qd if qd.isdigit() and len(qd) >= 5 else ""
     if len(digits) > 10:
         digits = digits[-10:]
-    term = None if digits else find_term(q, data["terms"])
+    term = None if digits else find_term(q)
     tokens = [] if term or digits else [t for t in q.strip().lower().split() if t][:6]
-    out = []
+    out, how = [], {}
+    by_occ = term or professions.BY_CODE.get((filters or {}).get("occ", ""))
     for p in data["people"].values():
         if p.get("is_deceased"):
             continue
@@ -453,9 +439,8 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
             if not phone_matches(data, p, h, digits, viewer):
                 continue
         elif term:
-            # profession words only look at the person's own work and studies, not the rest of the family's
-            words = [term["code"], term["label_en"], term["label_gu"], *term.get("synonyms", [])]
-            if not any(_word_match(work_text(p), w) for w in words):
+            # an occupation looks only at the person's own work and degree, not the rest of the family's
+            if not professions.matches(p, term, hidden_fields(p)):
                 continue
         else:
             text = p.get("search_text", "")
@@ -467,9 +452,13 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
                     break
             if not ok:
                 continue
+        if by_occ:
+            how[p["id"]] = professions.matches(p, by_occ, hidden_fields(p))
         out.append(p)
-    out.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 99)))
-    return [person_out(data, p, viewer) for p in out[:MAX_RESULTS]], term
+    # people who do this work come before people who only have the degree
+    out.sort(key=lambda p: (how.get(p["id"]) == "studies", p.get("household_id", ""), int(p.get("member_no") or 99)))
+    return [{**person_out(data, p, viewer), **({"matched_by": how[p["id"]]} if how.get(p["id"]) else {})}
+            for p in out[:MAX_RESULTS]], by_occ
 
 
 # --- routes --------------------------------------------------------------------------------------
@@ -486,7 +475,7 @@ def route_search(event: dict, member: dict) -> dict:
     data = load()
     people, term = search(data, q, place, surname, member, filters)
     common.audit(member["phone"], "search", q, place=place, surname=surname, results=len(people), **filters)
-    t = {"label_en": term["label_en"], "label_gu": term["label_gu"]} if term else None
+    t = term.out() if term else None
     return common.response(200, {"people": people, "term": t})
 
 
@@ -570,15 +559,16 @@ def native_counts(data: dict) -> list[dict]:
 
 
 def term_counts(data: dict) -> list[dict]:
-    """Every profession word the search knows, with how many people match, for the quick buttons."""
-    out = []
-    texts = [work_text(p) for p in data["people"].values() if not p.get("is_deceased")]
-    for t in data["terms"]:
-        words = [t["code"], t["label_en"], t["label_gu"], *t.get("synonyms", [])]
-        c = sum(1 for tx in texts if any(_word_match(tx, w) for w in words))
-        out.append({"code": t["code"], "label_en": t["label_en"], "label_gu": t["label_gu"], "people": c})
+    """Every occupation with how many people match, for the quick buttons and the work filter."""
+    people = [(p, hidden_fields(p)) for p in data["people"].values() if not p.get("is_deceased")]
+    out = [{**o.out(), "people": sum(1 for p, hide in people if professions.matches(p, o, hide))} for o in professions.ALL]
     out.sort(key=lambda t: -t["people"])
     return out
+
+
+def route_occupations(event: dict, member: dict) -> dict:
+    """The full list to pick from, with the words each occupation is known by (for typing in either language)."""
+    return common.response(200, professions.catalogue())
 
 
 def route_places(event: dict, member: dict) -> dict:
