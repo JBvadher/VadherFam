@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, handleAuthError, isAdmin, type BoardItem, type BoardKind } from "@/lib/api";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone, telLink, waLink } from "@/lib/format";
 import { bi } from "@/lib/lang";
 import { Alert, Badge, Button, Card, inputCls, Modal, Spinner, Title } from "@/components/ui";
+import { ClearAll, LikelyTag, SearchInput } from "@/components/SearchBar";
 import { Empty, HowItWorks, Intro } from "@/components/Guide";
 import PostForm, { SUBS } from "@/components/PostForm";
 
@@ -33,9 +34,12 @@ function Board() {
   const [posting, setPosting] = useState(false);
   const [notice, setNotice] = useState("");
 
+  const reqNo = useRef(0);
   const load = useCallback(() => {
+    const no = ++reqNo.current; // while typing, a slow older answer must not replace a newer one
     api<{ items: BoardItem[]; subs: string[] }>("/api/board", { query: { kind, ...filters } })
       .then((r) => {
+        if (no !== reqNo.current) return;
         setItems(r.items);
         setSubs(r.subs);
       })
@@ -55,9 +59,10 @@ function Board() {
       <Intro page={kind} />
       {kind !== "news" && kind !== "event" && (
         <Card>
+          <ClearAll show={!!(filters.city || filters.q)} onClear={() => setFilters({ city: "", q: "" })} />
           <div className="grid gap-2 sm:grid-cols-2">
-            <input className={inputCls} placeholder="શહેર · City" value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} />
-            <input className={inputCls} placeholder="શોધો · Search" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
+            <SearchInput placeholder="શહેર · City" value={filters.city} onChange={(city) => setFilters({ ...filters, city })} />
+            <SearchInput placeholder="શોધો · Search" value={filters.q} onChange={(q) => setFilters({ ...filters, q })} />
           </div>
         </Card>
       )}
@@ -69,6 +74,7 @@ function Board() {
         {items &&
           items.map((p) => (
             <li key={p.id}>
+              {p.likely && <LikelyTag />}
               <PostCard p={p} onChanged={load} admin={isAdmin(member)} />
             </li>
           ))}

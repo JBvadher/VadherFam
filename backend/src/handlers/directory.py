@@ -19,7 +19,7 @@ from collections import defaultdict
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from . import common
+from . import common, matching
 from .translit import loose_key, to_latin
 
 CACHE_SECONDS = 30
@@ -135,6 +135,7 @@ def load(force: bool = False) -> dict:
     nums = person_numbers(base_p)
     for pid, p in data["people"].items():
         p["no"] = nums.get(pid)
+    data["index"] = matching.Index({pid: p["search_text"] for pid, p in data["people"].items() if not p.get("is_deceased")})
     data["by_no"] = {p["no"]: pid for pid, p in data["people"].items() if p.get("no")}
     _cache.update(at=time.time(), data=data)
     return data
@@ -419,13 +420,20 @@ def _passes(p: dict, h: dict, f: dict) -> bool:
         return False
     if f.get("edu"):
         e = "" if "education" in hide else f"{p.get('education') or ''} {p.get('education_detail') or ''}".lower()
-        if f["edu"].lower() not in e:
+        if not matching.match(e, f["edu"]):
             return False
     return True
 
 
+def _does(p: dict, term: dict) -> bool:
+    words = [term["code"], term["label_en"], term["label_gu"], *term.get("synonyms", [])]
+    return any(_word_match(work_text(p), w) for w in words)
+
+
 def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None,
            filters: dict | None = None):
+    """(people, profession word or None). People found only through a similar spelling come last, marked "likely"."""
+    q = matching.clean(q)   # Gujarati digits work like 0-9
     # "#12" or a short number finds person number 12
     m = re.fullmatch(r"\s*#?\s*(\d{1,4})\s*", q or "")
     if m:
@@ -437,8 +445,11 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
     if len(digits) > 10:
         digits = digits[-10:]
     term = None if digits else find_term(q, data["terms"])
-    tokens = [] if term or digits else [t for t in q.strip().lower().split() if t][:6]
-    out = []
+    # "doctor rajkot": a profession word inside a longer search looks at people's own work, the rest at names and places
+    tokens = [] if term or digits else matching.query_words(q)
+    work = {t: find_term(t, data["terms"]) for t in tokens} if len(tokens) > 1 else {}
+    found = data["index"].search(" ".join(t for t in tokens if not work.get(t)))
+    out, likely = [], []
     for p in data["people"].values():
         if p.get("is_deceased"):
             continue
@@ -454,22 +465,21 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
                 continue
         elif term:
             # profession words only look at the person's own work and studies, not the rest of the family's
-            words = [term["code"], term["label_en"], term["label_gu"], *term.get("synonyms", [])]
-            if not any(_word_match(work_text(p), w) for w in words):
+            if not _does(p, term):
                 continue
         else:
-            text = p.get("search_text", "")
-            ok = True
-            for tok in tokens:
-                forms = {tok, loose_key(tok)} if _is_latin(tok) else {tok}
-                if not any(f and f in text for f in forms):
-                    ok = False
-                    break
-            if not ok:
+            hit = found.get(p["id"], 0)
+            if not hit or not all(_does(p, t) for t in work.values() if t):
+                continue
+            if hit == matching.LIKELY:
+                likely.append(p)
                 continue
         out.append(p)
-    out.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 99)))
-    return [person_out(data, p, viewer) for p in out[:MAX_RESULTS]], term
+    for people in (out, likely):
+        people.sort(key=lambda p: (p.get("household_id", ""), int(p.get("member_no") or 99)))
+    rows = [person_out(data, p, viewer) for p in out[:MAX_RESULTS]]
+    rows += [{**person_out(data, p, viewer), "likely": True} for p in likely[:MAX_RESULTS - len(rows)]]
+    return rows, term
 
 
 # --- routes --------------------------------------------------------------------------------------

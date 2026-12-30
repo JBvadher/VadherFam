@@ -7,6 +7,8 @@ import { BusinessSuggestions, Greetings, PendingPosts, WaitingVolunteers } from 
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
 import { showPhone } from "@/lib/format";
+import SearchSelect from "@/components/SearchSelect";
+import { ClearAll, SearchInput } from "@/components/SearchBar";
 import PersonPicker from "@/components/PersonPicker";
 import InviteButton from "@/components/InviteButton";
 import PhoneInput, { toE164 } from "@/components/PhoneInput";
@@ -216,6 +218,13 @@ export default function AdminPage() {
   );
 }
 
+const WHAT = Object.entries({
+  login: "લોગિન · Logins", search: "શોધ · Searches", view_person: "પ્રોફાઇલ જોઈ · Profile views", edit_person: "ફેરફાર · Edits",
+  add_person: "ઉમેરેલા લોકો · People added", set_role: "ભૂમિકા બદલી · Role changes", invite: "લિંક · Links", refused: "ના પાડેલી ક્રિયા · Refused actions",
+  sent_: "સંદેશ અને ફરિયાદ · Messages and reports", signup: "નોંધણી · Sign-ups",
+}).map(([value, label]) => ({ value, label }));
+const DAYS = [{ value: "1", label: "આજે · Today" }, { value: "30", label: "30 દિવસ · 30 days" }, { value: "90", label: "90 દિવસ · 90 days" }];
+
 function Activity() {
   const [who, setWho] = useState("");
   const [what, setWhat] = useState("");
@@ -237,27 +246,11 @@ function Activity() {
     <Card>
       <Heading>Activity of all members</Heading>
       <p className="mb-3 text-sm text-muted">Logins, searches, profile views and changes, newest first. Kept so misuse of numbers can be traced.</p>
-      <form onSubmit={search} className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-        <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="Who: name or mobile number" className={inputCls} />
-        <select value={what} onChange={(e) => setWhat(e.target.value)} className={inputCls}>
-          <option value="">Everything</option>
-          <option value="login">Logins</option>
-          <option value="search">Searches</option>
-          <option value="view_person">Profile views</option>
-          <option value="edit_person">Edits</option>
-          <option value="add_person">People added</option>
-          <option value="set_role">Role changes</option>
-          <option value="invite">Links</option>
-          <option value="refused">Refused actions</option>
-          <option value="sent_">Messages and reports</option>
-          <option value="signup">Sign-ups</option>
-        </select>
-        <select value={days} onChange={(e) => setDays(e.target.value)} className={inputCls}>
-          <option value="1">Today</option>
-          <option value="7">7 days</option>
-          <option value="30">30 days</option>
-          <option value="90">90 days</option>
-        </select>
+      <ClearAll show={!!(who || what || days !== "7")} onClear={() => { setWho(""); setWhat(""); setDays("7"); }} />
+      <form onSubmit={search} className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+        <SearchInput value={who} onChange={setWho} placeholder="કોણ: નામ કે મોબાઈલ · Who: name or mobile number" />
+        <SearchSelect value={what} onChange={setWhat} options={WHAT} placeholder="બધું · Everything" />
+        <SearchSelect value={days === "7" ? "" : days} onChange={(d) => setDays(d || "7")} options={DAYS} placeholder="7 દિવસ · 7 days" />
         <Button>Search</Button>
       </form>
       {!events ? (
