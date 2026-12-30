@@ -159,7 +159,120 @@ def test_hide_one_detail_at_a_time(api):
 
 
 def _families(out):
-    return {f["household_id"]: f for g in out["tree"] for v in g["villages"] for f in v["families"]}
+    return {f.get("household_id"): f for g in out["tree"] for v in g["villages"] for f in v["families"]}
+
+
+def _boxes(out):
+    """Every box in the tree by id, each with the id it hangs under."""
+    got = {}
+
+    def walk(n, parent, kind):
+        assert n["id"] not in got, "a person shows twice"
+        got[n["id"]] = {**n, "under": parent, "kind": kind}
+        for k in ("spouses", "children", "branches"):
+            for c in n[k]:
+                walk(c, n["id"], k)
+    for g in out["tree"]:
+        for v in g["villages"]:
+            for f in v["families"]:
+                walk(f, None, "root")
+    return got
+
+
+def test_tree_moves_people_forefathers_places_and_undo(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000172", "T-01-01")
+
+    def tree(tok=sup):
+        return _boxes(call(api_mod, "GET", "/api/tree", token=tok)[1])
+
+    def move(body, tok=sup):
+        return call(api_mod, "POST", "/api/admin/tree/move", body, token=tok)
+    kid = {"full_name": "ચાવડા નાનુભાઈ કમલભાઈ", "relation_en": "Son", "gender": "M", "birth_year": 1995}
+    kid = call(api_mod, "POST", "/api/person/save", {"household_id": "T-01", "person": kid}, token=sup)[1]["person"]["id"]
+    assert tree()[kid]["under"] == "T-01-01"
+    # any person can be moved, not only the head of a family; only admins can
+    assert move({"id": kid, "parent_pid": "T-02-01"}, usr)[0] == 403
+    assert move({"id": kid, "parent_pid": "T-02-01"})[0] == 200
+    assert tree()[kid]["under"] == "T-02-01" and tree()[kid]["link"] == "admin"
+    assert move({"id": "T-02-01", "parent_pid": kid})[0] == 400         # never inside itself
+    assert move({"id": kid, "parent_pid": kid})[0] == 400
+    assert move({"id": kid, "parent_pid": "T-01-02"})[0] == 200          # under the wife = under the couple
+    assert tree()[kid]["under"] == "T-01-01"
+    assert move({"id": kid, "parent_pid": ""})[0] == 200                 # on his own
+    assert tree()[kid]["under"] is None
+    # undo goes back one step at a time, newest first
+    log = call(api_mod, "GET", "/api/admin/tree/log", token=sup)[1]["items"]
+    assert [x["what"] for x in log] == ["alone", "link", "link"]
+    assert call(api_mod, "POST", "/api/admin/tree/undo", {"id": log[1]["id"]}, token=sup)[0] == 400
+    for x in log:
+        assert call(api_mod, "POST", "/api/admin/tree/undo", {"id": x["id"]}, token=sup)[0] == 200
+    assert call(api_mod, "POST", "/api/admin/tree/undo", {"id": log[0]["id"]}, token=sup)[0] == 400
+    assert tree()[kid]["under"] == "T-01-01" and "link" not in tree()[kid]
+    # brothers whose father is in no list: he is added above both
+    assert move({"id": "T-02-01", "parent_pid": "T-01-01", "as": "sibling"})[0] == 400   # needs his name
+    assert move({"id": "T-02-01", "parent_pid": "T-01-01", "as": "sibling", "forefather": {"name": "દાદાભાઈ", "father": "મૂળભાઈ"}})[0] == 200
+    t = tree()
+    f = t["T-01-01"]["under"]
+    assert t["T-02-01"]["under"] == f and t[f]["forefather"] and t[f]["name"] == "ચાવડા દાદાભાઈ મૂળભાઈ"
+    # his own father above him, then taken away again: the two stay together under him
+    call(api_mod, "POST", "/api/admin/tree/forefather", {"above": f, "name": "મૂળભાઈ"}, token=sup)
+    top = tree()[f]["under"]
+    assert tree()[top]["under"] is None
+    assert call(api_mod, "POST", "/api/admin/tree/forefather", {"id": top, "name": "મોટાભાઈ"}, token=sup)[0] == 200
+    assert "મોટાભાઈ" in tree()[top]["name"]
+    assert call(api_mod, "POST", "/api/admin/tree/forefather", {"id": f, "remove": True}, token=sup)[0] == 200
+    t = tree()
+    assert f not in t and t["T-01-01"]["under"] == top and t["T-02-01"]["under"] == top
+    # a wife or husband link, and back to how the lists have it
+    assert move({"id": "T-02-01", "reset": True})[0] == 200 and tree()["T-02-01"]["under"] is None
+    assert move({"id": "T-02-01", "parent_pid": kid, "as": "spouse"})[0] == 200
+    assert tree()["T-02-01"]["kind"] == "spouses"
+    # where people live: a town typed on a profile counts for them and the wife and children listed with them
+    assert tree()[kid]["place"] == tree()["T-01-01"]["place"] == "anand"
+    call(api_mod, "POST", "/api/person/save", {"person_id": kid, "person": {"city": "Surat"}}, token=sup)
+    out = call(api_mod, "GET", "/api/tree", token=usr)[1]
+    assert _boxes(out)[kid]["place"] == "surat" and _boxes(out)["T-01-01"]["place"] == "anand" and out["places"]["surat"]["name_gu"]
+    call(api_mod, "POST", "/api/person/save", {"person_id": kid, "person": {"city": "Testnagar"}}, token=sup)
+    out = call(api_mod, "GET", "/api/tree", token=usr)[1]
+    assert out["places"][_boxes(out)[kid]["place"]]["name_en"] == "Testnagar"
+
+
+def test_tree_guesses_need_a_father_old_enough_and_suggest_the_rest(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+
+    def family(name, year, **more):
+        body = {"new_household": True, "person": {"full_name": name, "gender": "M", "relation_en": "Self (head)", "birth_year": year, **more}}
+        return call(api_mod, "POST", "/api/person/save", body, token=sup)[1]["person"]["id"]
+    son = family("ચાવડા રાજુભાઈ કમલભાઈ", 1995)
+    father = family("ચાવડા કમલભાઈ મોહનભાઈ", 1965)
+    twin = family("ચાવડા કમલભાઈ પરબતભાઈ", 1990)       # the right name, but five years older than the son
+    t = _boxes(call(api_mod, "GET", "/api/tree", token=sup)[1])
+    assert t[son]["under"] == father and t[son]["link"] == "likely"
+    assert twin not in [s["id"] for s in t[son].get("suggest", [])]
+    assert "T-01-01" in [s["id"] for s in t[son]["suggest"]]        # another village: only suggested
+    # "not right": he stands on his own and isn't guessed again
+    call(api_mod, "POST", "/api/admin/tree/move", {"id": son, "parent_pid": ""}, token=sup)
+    assert _boxes(call(api_mod, "GET", "/api/tree", token=sup)[1])[son]["link"] == "alone"
+    # two heads with the same father's name, who is in no list, are pointed out as possible brothers
+    a, b = family("ચાવડા મનુભાઈ વેલાભાઈ", 1970), family("ચાવડા કનુભાઈ વેલાભાઈ", 1972)
+    assert _boxes(call(api_mod, "GET", "/api/tree", token=sup)[1])[a]["brothers"] == [b]
+
+
+def test_member_suggests_a_move_by_pressing_boxes(api):
+    api_mod, _ = api
+    sup = admin_token(api_mod)
+    usr = _approved(api_mod, sup, "919800000173", "T-01-01")
+    ask = {"id": "T-02-01", "parent_pid": "T-01-01", "as": "sibling", "forefather": {"name": "દાદાભાઈ"}, "text": ""}
+    assert call(api_mod, "POST", "/api/tree/request", ask, token=usr)[0] == 200
+    assert call(api_mod, "POST", "/api/tree/request", {"text": ""}, token=usr)[0] == 400
+    req = call(api_mod, "GET", "/api/admin/tree/requests", token=sup)[1]["items"][0]
+    assert req["as"] == "sibling" and req["family"] and req["parent"]
+    assert call(api_mod, "POST", "/api/admin/tree/answer", {"id": req["id"], "decision": "approve"}, token=sup)[0] == 200
+    t = _boxes(call(api_mod, "GET", "/api/tree", token=usr)[1])
+    assert t["T-02-01"]["under"] == t["T-01-01"]["under"] is not None
 
 
 def test_numbers_and_tree_links_and_requests(api):
