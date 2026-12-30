@@ -7,6 +7,7 @@ import { useRequireMember } from "@/lib/useMember";
 import { Card, Heading, LinkButton, Monogram, Ornament, Spinner } from "@/components/ui";
 import { SearchInput } from "@/components/SearchBar";
 import { bi, NameText, T } from "@/lib/lang";
+import WaitingAlert from "@/components/WaitingAlert";
 
 
 type Overview = { households: number; people: number; places: Place[]; me: Person | null; terms?: { code: string; label_en: string; label_gu: string; people: number }[] };
@@ -28,6 +29,8 @@ export default function Home() {
         <p className="lang-en title-en font-serif text-gold-700">Rajput Nadoda Parivar</p>
         <p className="text-sm text-muted">{bi("સદ્‌ભાવના, આનંદ અને એકબીજાને મદદ · Goodwill, happiness and helping each other grow")}</p>
       </div>
+
+      <WaitingAlert member={member} />
 
       <Card>
         <form

@@ -5,12 +5,16 @@ import { usePathname } from "next/navigation";
 import { api, go, isAdmin, isApproved, token } from "@/lib/api";
 import { useMember } from "@/lib/useMember";
 import { bi, LangToggle } from "@/lib/lang";
+import { useWaiting } from "@/lib/useWaiting";
+import { total } from "@/lib/waiting";
 import Emblem from "./Emblem";
 
 export default function Nav() {
   const { member } = useMember();
   const path = usePathname();
   const approved = isApproved(member);
+  const w = useWaiting(member);
+  const waiting = w ? total(w) : 0;
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -63,6 +67,11 @@ export default function Nav() {
                   className={`whitespace-nowrap border-b-2 px-3 py-2 ${active ? "border-gold-300 text-gold-100" : "border-transparent text-white/80 hover:text-white"}`}
                 >
                   {bi(`${gu} · ${en}`)}
+                  {to === "/admin/" && waiting > 0 && (
+                    <span title={`${waiting} રાહ જુએ છે · ${waiting} waiting`} className="ml-1.5 inline-block rounded-full bg-gold-300 px-1.5 text-xs font-bold leading-5 text-maroon-900">
+                      {waiting}
+                    </span>
+                  )}
                 </Link>
               );
             })}
