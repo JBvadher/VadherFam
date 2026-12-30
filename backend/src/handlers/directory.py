@@ -48,7 +48,7 @@ def link_value(p: dict, k: str):
     return (p.get("_link") or {}).get(k) or p.get(k)
 
 
-MAX_RESULTS = 1000   # a whole village fits; the page shows them in steps
+MAX_RESULTS = 2500   # a whole village fits; the page shows them in steps
 
 
 def _fill_name_parts(p: dict) -> None:

@@ -71,6 +71,16 @@ in DynamoDB. Run again after importing a new list. New addresses typed on the we
 python scripts/geocode_households.py --table "$DIR_TABLE"
 ```
 
+### Adding another list later
+
+`--new-only` adds families next to what is there and never changes or removes a live row. Check first, then apply:
+
+```bash
+python scripts/import_directory.py ../data/private/<new-list>.json --table "$DIR_TABLE" --new-only
+python scripts/import_directory.py ../data/private/<new-list>.json --table "$DIR_TABLE" --app-table "$APP_TABLE" --new-only --apply
+python scripts/geocode_households.py --table "$DIR_TABLE"    # only looks up families without a position
+```
+
 ## 5. Website on GitHub Pages (https://jbvadher.github.io/VadherFam/)
 
 The workflow `.github/workflows/pages.yml` builds and publishes the site on every push to `main`. One-time setup:

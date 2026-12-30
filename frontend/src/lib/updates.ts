@@ -6,6 +6,16 @@ export type Update = { date: string; title: string; items: string[]; why?: strin
 
 export const UPDATES: Update[] = [
   {
+    date: "2026-12-30",
+    title: "268 નવા પરિવાર ઉમેરાયા · 268 new families added",
+    why: "ડાભી, ગોહિલ, સિંધવ, રાઠોડ, ડોડીયા અને બીજા પરિવારો પણ હવે એક જ નિર્દેશિકામાં. · Dabhi, Gohil, Sindhav, Rathod, Dodiya and other families are now in the same directory.",
+    items: [
+      "છાપેલી યાદીમાંથી 1,215 નવા લોકો, ભુપગઢ અને બીજા શહેરોના. · 1,215 more people from the printed lists, in Bhupgadh and other cities.",
+      "નકશા પર સુરત, કામરેજ, અમદાવાદ, અંકલેશ્વર, ભરૂચ અને બીજા ગામ-શહેર. · Surat, Kamrej, Ahmedabad, Ankleshwar, Bharuch and more towns on the map.",
+      "તમારું નામ શોધો અને ભૂલ હોય તો સુધારો. · Search for your name and correct anything that is wrong.",
+    ],
+  },
+  {
     date: "2026-12-16",
     title: "વધુ ગોપનીયતા અને નવું પ્રતીક-ચિહ્ન · More privacy, and the emblem as the site icon",
     why: "દરેક પરિવારની સલામતી પહેલાં. · Every family's safety comes first.",
