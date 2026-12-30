@@ -21,6 +21,7 @@
   {"id": "surendranagar", "name_gu": "સુરેન્દ્રનગર", "name_en": "Surendranagar", "kind": "city", "district": "Surendranagar", "state": "Gujarat", "country": "India", "lat": 22.7271, "lng": 71.6486, "approximate": false},
   {"id": "khatraj", "name_gu": "ખાત્રજ", "name_en": "Khatraj", "kind": "village", "district": "Kheda", "state": "Gujarat", "country": "India", "lat": 22.8236, "lng": 72.7555, "approximate": true},
   {"id": "kuvadva", "name_gu": "કુવાડવા", "name_en": "Kuvadva", "kind": "village", "district": "Rajkot", "state": "Gujarat", "country": "India", "lat": 22.394, "lng": 70.936, "approximate": true},
+  {"id": "tramba", "name_gu": "ત્રંબા", "name_en": "Tramba", "kind": "village", "district": "Rajkot", "state": "Gujarat", "country": "India", "lat": 22.24, "lng": 70.9, "approximate": true},
   {"id": "navi-mumbai", "name_gu": "નવી મુંબઈ", "name_en": "Navi Mumbai", "kind": "city", "district": "Thane", "state": "Maharashtra", "country": "India", "lat": 19.0368, "lng": 73.0158, "approximate": false},
   {"id": "sar", "name_gu": "સર", "name_en": "Sar", "kind": "village", "district": null, "state": "Gujarat", "country": "India", "lat": null, "lng": null, "approximate": true},
   {"id": "vejagam", "name_gu": "વેજાગામ", "name_en": "Vejagam", "kind": "village", "district": null, "state": "Gujarat", "country": "India", "lat": null, "lng": null, "approximate": true},

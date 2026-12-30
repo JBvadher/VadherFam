@@ -648,6 +648,7 @@ def test_adding_a_new_list_never_touches_what_is_there(api, monkeypatch):
     assert len(d["by_no"]) == 6
     assert (d["households"]["N-01"]["residence_place_id"], d["households"]["N-01"]["native_place_id"]) == ("kamrej", "sar")
     assert d["households"]["N-02"]["residence_place_id"] == "anand"
+    assert imp.residence_place("મુ. ભુપગઢ, જી. રાજકોટ.") == "bhupgadh"   # taluka is not the town
     assert d["people"]["N-01-01"]["marital_status"] == "widowed"
     assert d["people"]["N-01-02"]["is_deceased"] and "birth_year" not in d["people"]["N-01-02"]
     with pytest.raises(SystemExit):                                    # a second run stops instead of overwriting
