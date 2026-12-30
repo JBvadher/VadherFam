@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import secrets
 
-from . import common, directory, geo
+from . import common, directory, geo, professions
 
 TEXT_LIMITS = {
     "full_name": 120, "full_name_en": 120, "surname": 60, "first_name": 60, "father_or_husband": 120,
@@ -26,7 +26,7 @@ CHOICES = {
     "blood_group": {"A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"},
 }
 BOOLS = {"is_deceased", "hide_contact", "show_address", "show_contact"}
-PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year", "hidden"}
+PERSON_EDITABLE = set(TEXT_LIMITS) | set(CHOICES) | BOOLS | {"birth_year", "hidden", "occupations"}
 HOUSEHOLD_LIMITS = {"residence_text": 300, "city": 80, "note": 400, "pin_label": 120}
 HOUSEHOLD_EDITABLE = set(HOUSEHOLD_LIMITS) | {"phones", "native_place_id", "lat", "lng", "hide_phones", "show_address"}
 RELATION_FIELDS = ("father_or_husband", "relation_to_head", "relation_en")
@@ -57,6 +57,11 @@ def clean_person(fields: dict) -> dict:
             if any(x not in HIDE_CHOICES and x not in HIDEABLE_FIELDS for x in items):
                 raise Invalid("Unknown detail to hide.")
             out[k] = sorted(set(items))
+        elif k == "occupations":   # picked from the list; they decide which work searches find this person
+            try:
+                out[k] = professions.clean_codes(v)
+            except ValueError as e:
+                raise Invalid(str(e)) from e
         elif k == "birth_year":
             if v in (None, ""):
                 out[k] = ""

@@ -45,9 +45,8 @@ def api(monkeypatch):
         _table(db, "TestApp")
         import import_directory
         places = json.loads((Path(__file__).resolve().parents[1] / "reference" / "places.json").read_text())
-        terms = json.loads((Path(__file__).resolve().parents[1] / "reference" / "professions.json").read_text())
         with db.Table("TestDirectory").batch_writer() as b:
-            for it in import_directory.build_items(TEST_LIST, places, terms):
+            for it in import_directory.build_items(TEST_LIST, places):
                 b.put_item(Item=it)
         from handlers import api as api_mod, auth, common, directory
         common.dynamodb.cache_clear()
@@ -279,9 +278,8 @@ def test_edits_survive_a_new_import(api):
     import boto3
     import import_directory
     places = json.loads((Path(__file__).resolve().parents[1] / "reference" / "places.json").read_text())
-    terms = json.loads((Path(__file__).resolve().parents[1] / "reference" / "professions.json").read_text())
     t = boto3.resource("dynamodb", region_name="ap-south-1").Table("TestDirectory")
-    for it in import_directory.build_items(TEST_LIST, places, terms):
+    for it in import_directory.build_items(TEST_LIST, places):
         t.put_item(Item=it)
     from handlers import directory
     directory.invalidate()
@@ -635,7 +633,7 @@ def test_adding_a_new_list_never_touches_what_is_there(api, monkeypatch):
                    person("N-01-02", "N-01", 2, "ચાવડા અજભાઈ દેવભાઈ", "પુત્ર", "Son", "M", "1-1-1990", "check", "પરણિત", {"is_deceased": True}),
                    person("N-02-01", "N-02", 1, "વાઢેર જયભાઈ દેવભાઈ", "પોતે", "Self (head)", "M", "-", "not given", "")],
     }
-    items = imp.build_items(new, [], [])
+    items = imp.build_items(new, [])
     before = imp.scan(t)
     imp.add_new(t, items, apply=False)
     assert imp.scan(t) == before

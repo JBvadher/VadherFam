@@ -13,7 +13,7 @@ The data and the API run on AWS in Mumbai (`ap-south-1`); the website pages are 
 | --- | --- | --- |
 | Website (static Next.js export, no data) | GitHub Pages: https://jbvadher.github.io/VadherFam/ | `frontend/` (built by `.github/workflows/pages.yml`) |
 | API (`/api/...`) | API Gateway HTTP API + one Python 3.12 Lambda | `backend/src/handlers/` |
-| People, households, places, profession words | DynamoDB `DirectoryTable` | written by `backend/scripts/import_directory.py` |
+| People, households, places | DynamoDB `DirectoryTable` | written by `backend/scripts/import_directory.py` |
 | Members, login codes, sessions, rate limits, activity log | DynamoDB `AppTable` (with TTL) | |
 | OTP text messages (later, after DLT) | Amazon SNS (DLT-registered sender ID and template) | |
 | Home address → map position | Amazon Location Service (Places) | `handlers/geo.py`, `scripts/geocode_households.py` |
@@ -35,7 +35,7 @@ The data and the API run on AWS in Mumbai (`ap-south-1`); the website pages are 
 | Community tab: opt-in registers for blood donors, volunteers, student mentors and elders who'd like check-ins (elders seen only by volunteers and admins; listings can be paused); a board for news and condolences, events with RSVP, members' businesses, jobs and scholarships (admins approve posts); village pages; a daily birthday and anniversary list for WhatsApp. See [docs/COMMUNITY.md](docs/COMMUNITY.md) | `/community`, `handlers/registers.py`, `handlers/board.py`, `handlers/villages.py` |
 | Roles: super admin (deploy setting) > admin > user; see [docs/ROLES.md](docs/ROLES.md) and the in-app FAQ & rules page | `/faq`, `handlers/admin.py` |
 | Admin: approve and link to the person in the list, block, send links, activity log; the super admin also makes admins | `/admin` |
-| Search by name (Gujarati or English), village, surname, education or profession ("CA", "doctor", "બોરવેલ"); profession search looks only at a person's own work | `/search` |
+| Search by name (Gujarati or English), village, surname, education or profession ("CA", "doctor", "બોરવેલ"); profession search looks only at a person's own work, whole words only; the list of occupations is `handlers/professions.py` | `/search` |
 | Map from Gujarat to the world: each home placed by its address (landmark, society, area), circles show households then people | `/map` |
 | Website edits are stored apart from the imported list, so a re-import never wipes them | `DirectoryTable` EDIT rows |
 

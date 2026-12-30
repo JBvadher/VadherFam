@@ -98,10 +98,9 @@ def clean(d: dict) -> dict:
     return out
 
 
-def build_items(data: dict, places: list, terms: list) -> list[dict]:
+def build_items(data: dict, places: list) -> list[dict]:
     """Rows written by the import. Edits made on the website live in separate EDIT rows and are never touched."""
     items = [clean({"pk": f"PLACE#{p['id']}", "sk": "PLACE", **p}) for p in places]
-    items += [clean({"pk": f"TERM#{t['code']}", "sk": "TERM", **t}) for t in terms]
     occupation = {}
     for h in data["households"]:
         hid, source, page, no, _head, _n, native, residence, inlaws, occ, phones, note = h
@@ -211,8 +210,7 @@ def main() -> None:
     import boto3
     data = json.loads(Path(args.file).read_text())
     places = json.loads((HERE.parent / "reference" / "places.json").read_text())
-    terms = json.loads((HERE.parent / "reference" / "professions.json").read_text())
-    items = build_items(data, places, terms)
+    items = build_items(data, places)
 
     db = boto3.resource("dynamodb", region_name=args.region, endpoint_url=args.endpoint)
     table = db.Table(args.table)
