@@ -70,7 +70,9 @@ def test_bad_input_is_refused(api):
     _, me, _ = _setup(api_mod)
     for bad in ({"title": ""}, {"contact": ""}, {"contact": "12"}, {"sub": "x"}, {"occupations": ["x"]}, {"days": ["x"]},
                 {"link": "javascript:alert(1)"}, {"link": "http://a.com"}, {"link": "https://bank.com@evil.com"},
-                {"instagram": "https://evil.com/instagram.com"}, {"map_link": "https://notgoogle.com/maps"}, {"open": "9am"},
+                {"instagram": "https://evil.com/instagram.com"}, {"map_link": "https://notgoogle.com/maps"},
+                {"instagram": "https://evil.com\\.instagram.com"}, {"instagram": "https://evil.com\\@www.instagram.com/x"},
+                {"link": "https://a.com/\\evil.com"}, {"instagram": "https://evil.com%2f.instagram.com"}, {"open": "9am"},
                 {"year": "3000"}, {"email": "x"}, {"pincode": "<b>"}, {"offers": ["x"]}, {"photos": ["nope"]}, {"id": "nope"}):
         assert _save(api_mod, me, **bad)[0] in (400, 404), bad
     assert _save(api_mod, me, map_link="https://maps.app.goo.gl/abc")[0] == 200
