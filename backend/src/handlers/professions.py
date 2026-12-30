@@ -90,7 +90,7 @@ _LIST: list[tuple] = [
      {"types": ["business"]}),
     ("grocery", "shop", "કરિયાણા", "Grocery shop", "grocery|kirana|provision store|કરિયાણા|કરિયાણાની|કરીયાણા|અનાજ", {}),
     ("general_store", "shop", "જનરલ અને કટલરી સ્ટોર", "General and cutlery store", "general store|cutlery|gift shop|handicraft|જનરલ સ્ટોર|કટલરી|હેન્ડીક્રાફ્ટ|ગિફ્ટ", {}),
-    ("hardware", "shop", "હાર્ડવેર", "Hardware", "hardware|હાર્ડવેર|હાર્ડવરે", {"skip": "hardware engineer|computer hardware"}),
+    ("hardware", "shop", "હાર્ડવેર", "Hardware", "hardware|હાર્ડવેર|હાર્ડવરે|હાડવેર", {"skip": "hardware engineer|computer hardware"}),
     ("medical_store", "shop", "મેડિકલ સ્ટોર", "Medical store", "medical store|medical shop|medical|pharmacy|chemist|મેડિકલ|મેડિકલ સ્ટોર|ફાર્મસી",
      {"skip": "medical representative|medical rep|medical officer|મેડિકલ રીપ્રેઝન્ટેટિવ|મેડિકલ રીપ્રેઝીકીટીવ|મેડિકલ ઓફિસર"}),
     ("mobile_shop", "shop", "મોબાઈલ શોપ", "Mobile shop", "mobile shop|mobile|mobile repairing|મોબાઈલ|મોબાઈલ શોપ", {}),
@@ -209,6 +209,11 @@ _LIST: list[tuple] = [
 ]
 
 MAX_PICKS = 6
+# work that is usually someone's own business, used to suggest listings from the printed family lists
+BUSINESS_CODES = {r[0] for r in _LIST if r[1] in ("drilling", "build", "factory", "shop", "transport", "electric", "food", "personal")} \
+    - {"driver", "civil", "iti", "technician", "security"} \
+    | {"dairy", "cattle_feed", "agro", "tractor", "thresher", "commission_agent", "computer_shop", "online_services",
+       "medical_store", "insurance", "broker", "consultant", "tuition"}
 
 
 # --- text ------------------------------------------------------------------------------------------

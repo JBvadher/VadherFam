@@ -204,6 +204,21 @@ export const GU: Record<string, string> = {
 
 /** Server messages (the API answers in English). */
 export const GU_API: Record<string, string> = {
+  "Please give the business name.": "કૃપા કરી વ્યવસાયનું નામ લખો.",
+  "Please choose what kind of business this is.": "કૃપા કરી વ્યવસાયનો પ્રકાર પસંદ કરો.",
+  "That is not a Google Maps link.": "આ Google Maps ની લિંક નથી.",
+  "That is not a Instagram link.": "આ Instagram ની લિંક નથી.",
+  "That is not a Facebook link.": "આ Facebook ની લિંક નથી.",
+  "That is not a Youtube link.": "આ YouTube ની લિંક નથી.",
+  "Please check the PIN code.": "કૃપા કરી પિન કોડ તપાસો.",
+  "Please check the year it started.": "કૃપા કરી શરૂઆતનું વર્ષ તપાસો.",
+  "Please check the opening hours.": "કૃપા કરી ખૂલવાનો સમય તપાસો.",
+  "That photo could not be used. Please try another one.": "આ ફોટો ઉમેરી શકાયો નહીં. બીજો અજમાવો.",
+  "One of the photos has expired. Please add it again.": "એક ફોટો જૂનો થઈ ગયો છે. ફરી ઉમેરો.",
+  "You have added a lot of photos today. Please try again tomorrow.": "તમે આજે ઘણા ફોટો ઉમેર્યા છે. કાલે ફરી પ્રયત્ન કરો.",
+  "Only the family that runs it or an admin can change this.": "ફક્ત ચલાવનાર પરિવાર કે એડમિન જ આ બદલી શકે.",
+  "You can't recommend your own family's business.": "પોતાના પરિવારના વ્યવસાયની ભલામણ કરી શકાતી નથી.",
+  "Unknown occupation.": "આ કામ યાદીમાં નથી.",
   "Only the person, or their own father or mother, can add a bio data.": "ફક્ત વ્યક્તિ પોતે, કે તેમના માતા-પિતા જ બાયોડેટા ઉમેરી શકે.",
   "Please give the full date of birth (day, month and year).": "કૃપા કરી પૂરી જન્મતારીખ આપો (દિવસ, મહિનો અને વર્ષ).",
   "Please fill in every part of the bio data.": "કૃપા કરી બાયોડેટાની બધી વિગતો ભરો.",

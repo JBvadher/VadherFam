@@ -110,6 +110,9 @@ function PersonView() {
           <Heading>વ્યવસાય અને સંપર્ક · Work & contact</Heading>
           <dl className="space-y-2 text-sm">
             <Item label="કામ · Work" value={[p.occupation_type ? WORK_TYPES[p.occupation_type] : "", workLine(p)].filter(Boolean).join(" — ")} />
+            {!!p.occupation_labels?.length && (
+              <div className="flex flex-wrap gap-1.5">{p.occupation_labels.map((l) => <Badge key={l} tone="maroon">{l}</Badge>)}</div>
+            )}
             {p.occupation_from_list && <p className="text-xs text-muted">From the printed family list.</p>}
             <Item label="વિગત · Business / job details" value={p.business_details} />
             <Item label="ક્યાં · Works at" value={p.work_place} />
@@ -120,7 +123,7 @@ function PersonView() {
         </Card>
       </div>
 
-      <Businesses personId={p.id} canEdit={!!p.can_edit} name={p.full_name} />
+      <Businesses personId={p.id} canEdit={!!p.can_edit} />
 
       <Card>
         <Heading

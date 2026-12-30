@@ -128,7 +128,7 @@ def test_admins_are_volunteers_birthdays_for_all_businesses_from_list(api):
     assert call(api_mod, "POST", "/api/person/save", {"person_id": "T-01-01", "person": {"occupation_type": "business", "business_name": "Test Borewell"}}, token=tok_usr)[0] == 200
     sug = call(api_mod, "GET", "/api/admin/business-suggestions", token=sup)[1]["items"]
     assert [s["person_id"] for s in sug] == ["T-01-01"]
-    assert call(api_mod, "POST", "/api/admin/business-from-list", {"person_id": "T-01-01", "title": "Test Borewell", "trade": "Borewell", "contact": "9800000142"}, token=sup)[0] == 200
+    assert call(api_mod, "POST", "/api/business/save", {"owner_pids": ["T-01-01"], "title": "Test Borewell", "trade": "Borewell", "contact": "9800000142"}, token=sup)[0] == 200
     assert call(api_mod, "GET", "/api/admin/business-suggestions", token=sup)[1]["items"] == []
     assert len(call(api_mod, "GET", "/api/board", qs={"kind": "business"}, token=tok_adm)[1]["items"]) == 1
 

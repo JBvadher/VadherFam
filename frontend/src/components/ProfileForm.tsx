@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type HideGroup, type Household, type Person } from "@/lib/api";
 import { HIDE_OPTIONS, MARITAL, RELATIONS, WORK_TYPES } from "@/lib/format";
 import { bi } from "@/lib/lang";
+import OccupationPicker from "./OccupationPicker";
 import { Alert, Button, Card, Field, Heading, inputCls } from "./ui";
 
 type Values = Record<string, string | boolean>;
@@ -22,6 +23,7 @@ function initial(p?: Person): Values {
   v.is_deceased = !!p?.is_deceased;
   v.show_address = !!p?.show_address;
   v.show_contact = !!p?.show_contact;
+  v.occupations = (p?.occupations ?? []).join(",");
   // what to hide from people outside the family; the old "hide contact" switch is now the "contact" choice
   const hidden = new Set<HideGroup>(p?.hidden ?? []);
   if (p?.hide_contact) hidden.add("contact");
@@ -46,7 +48,7 @@ const GROUP_FIELDS: Record<string, string[]> = {
   contact: ["mobile", "whatsapp", "email"],
   birth: ["birth_year", "birth_date", "anniversary_date"],
   address: ["address_text"],
-  work: ["occupation", "occupation_type", "business_name", "business_details", "work_place"],
+  work: ["occupation", "occupations", "occupation_type", "business_name", "business_details", "work_place"],
   education: ["education", "education_detail"],
   inlaws: ["inlaws_text"],
   about: ["about"],
@@ -112,6 +114,7 @@ export default function ProfileForm({
       body.hidden = String(changed.hidden).split(",").filter(Boolean);
       body.hide_contact = false; // replaced by the "contact" choice
     }
+    if ("occupations" in changed) body.occupations = String(changed.occupations).split(",").filter(Boolean);
     const hb = initialHousehold(household);
     const hchanged: Record<string, unknown> = {};
     if (editHousehold)
@@ -253,7 +256,14 @@ export default function ProfileForm({
               ))}
             </select>
           </Field>
-          {text("occupation", "હોદ્દો / કામ · Occupation", { placeholder: "Doctor, CA, teacher, borewell…" }, "Used when family search for a doctor, CA, etc.")}
+          <div className="sm:col-span-2">
+            <span className="mb-1 block text-sm font-semibold text-ink">{label("occupations", "તમારું કામ પસંદ કરો · Choose your occupation")}</span>
+            <OccupationPicker value={String(v.occupations).split(",").filter(Boolean)} onChange={(x) => setV((s) => ({ ...s, occupations: x.join(",") }))} />
+            <span className="mt-1 block text-xs text-muted">
+              {bi("લખીને શોધો અને એકથી વધુ પસંદ કરી શકો. કામ પ્રમાણે શોધતા લોકોને તમે આના આધારે જ દેખાશો. · Type to search; you can choose more than one. People searching by work find you by exactly these.")}
+            </span>
+          </div>
+          {text("occupation", "હોદ્દો / કામની વિગત · Job title or details", { placeholder: "દા.ત. સિનિયર એકાઉન્ટન્ટ · e.g. Senior accountant" })}
           {text("business_name", "ફર્મ / કંપની · Business or employer name")}
           {text("work_place", "ક્યાં · Work city / address")}
           <div className="sm:col-span-2">

@@ -342,6 +342,7 @@ def person_out(data: dict, p: dict, viewer: dict | None = None) -> dict:
     if editable:
         for k in PRIVATE_FIELDS:
             out[k] = p.get(k)
+    out["occupation_labels"] = [f"{o.label_gu} · {o.label_en}" for o in map(professions.BY_CODE.get, out.get("occupations") or []) if o]
     out["can_edit"] = editable
     out["household"] = {
         "id": h.get("id"),
