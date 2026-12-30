@@ -6,6 +6,7 @@ import { api, go, handleAuthError, isAdmin, ROLE_LABEL, type HelpSummary, type M
 import { BusinessSuggestions, Greetings, PendingPosts, WaitingVolunteers } from "@/components/AdminCommunity";
 import HelpCard from "@/components/HelpCard";
 import { useRequireMember } from "@/lib/useMember";
+import { refreshWaiting } from "@/lib/useWaiting";
 import { showPhone } from "@/lib/format";
 import SearchSelect from "@/components/SearchSelect";
 import { ClearAll, SearchInput } from "@/components/SearchBar";
@@ -35,7 +36,7 @@ export default function AdminPage() {
   useEffect(() => {
     const fromHash = () => {
       const h = window.location.hash.slice(1);
-      if (h === "greetings" || h === "matrimony") setTab(h);
+      if (h === "greetings" || h === "matrimony" || h === "inbox" || h === "requests") setTab(h);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
@@ -72,8 +73,16 @@ export default function AdminPage() {
       blocked: "Block this person? They will be logged out and can't log in.",
     };
     if (warn[role] && !window.confirm(warn[role])) return;
-    await api("/api/admin/role", { body: { phone, role } }).catch((e) => setMsg(e.message));
+    try {
+      await api("/api/admin/role", { body: { phone, role } });
+      // made an admin: their request is answered, so it stops showing as waiting
+      const asked = role === "admin" ? inbox.filter((f) => f.phone === phone && f.kind === "admin_request" && f.status === "open") : [];
+      await Promise.all(asked.map((f) => api("/api/admin/feedback/done", { body: { id: f.id } })));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
     load();
+    refreshWaiting();
   }
   async function link(phone: string, person_id: string) {
     setMsg("");
@@ -96,6 +105,7 @@ export default function AdminPage() {
   async function done(id: string) {
     await api("/api/admin/feedback/done", { body: { id } }).catch((e) => setMsg(e.message));
     load();
+    refreshWaiting();
   }
 
   return (

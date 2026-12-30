@@ -209,7 +209,7 @@ export const FEATURES: Feature[] = [
     nudge: "", cta: "શુભેચ્છા · Greetings",
   },
   {
-    id: "a_inbox", icon: "📥", who: "admin", effort: "regular", href: "/admin/",
+    id: "a_inbox", icon: "📥", who: "admin", effort: "regular", href: "/admin/#inbox",
     title: "સંદેશ અને સૂચનોનો જવાબ · Answer messages and suggestions",
     why: "સભ્યોને લાગે કે તેમની વાત સંભળાય છે. · So members feel heard.",
     how: ["ઇનબોક્સ ટેબ ખોલો, જવાબ આપો અને ‘પૂરું’ દબાવો. · Open the Inbox tab, reply, and press Done."],

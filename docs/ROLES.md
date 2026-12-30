@@ -14,6 +14,11 @@ The website enforces every rule below on the server (`backend/src/handlers/admin
 | Waiting (`pending`) | Signed up, not yet approved | Nothing in the directory | See any family details |
 | Blocked (`blocked`) | Blocked by an admin | Nothing | Log in |
 
+Requests to become an admin arrive in Admin → Messages. All admins see them; only a super admin can approve,
+by changing the person's role under Admin → Members, which also marks the request as done.
+Admins see what is waiting (sign-ups, admin requests, help requests, posts, volunteers, messages) on the home page
+after login, with the total beside "Admin" in the menu.
+
 Other rules:
 
 - Nobody can change their own role.

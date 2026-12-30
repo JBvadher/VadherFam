@@ -7,6 +7,7 @@ import type { Business } from "@/lib/business";
 import { showPhone, telLink, waShare } from "@/lib/format";
 import { bi, NameText } from "@/lib/lang";
 import { rank } from "@/lib/match";
+import { refreshWaiting } from "@/lib/useWaiting";
 import { both, occupationOptions, useOccupations } from "@/lib/occupations";
 import BusinessDetails from "./BusinessDetails";
 import { ClearAll, SearchInput } from "./SearchBar";
@@ -44,6 +45,7 @@ export function PendingPosts({ onCount }: { onCount?: (n: number) => void }) {
     setErr("");
     await api("/api/admin/board/review", { body: { id, decision, ver, note: notes[id] ?? "" } }).catch((e) => setErr(e.message));
     load();
+    refreshWaiting();
   };
   return (
     <Card>
@@ -145,6 +147,7 @@ export function WaitingVolunteers({ onCount }: { onCount?: (n: number) => void }
     setErr("");
     await api("/api/admin/volunteers/approve", { body: { person_id } }).catch((e) => setErr(e.message));
     load();
+    refreshWaiting();
   };
   return (
     <Card>
