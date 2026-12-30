@@ -19,11 +19,12 @@ from collections import defaultdict
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from . import common, professions
+from . import common, matching, professions
 from .translit import loose_key, to_latin
 
 CACHE_SECONDS = 30
 _cache: dict = {"at": 0.0, "data": None}
+_indexed: dict = {}
 
 
 def invalidate() -> None:
@@ -80,6 +81,13 @@ def _match_latin_surnames(data: dict) -> None:
             p["search_text"] = search_text(p, data["households"].get(p.get("household_id", ""), {}), data)
 
 
+def _index(texts: dict) -> matching.Index:
+    """Built again only when someone's details changed, not on every reload."""
+    if _indexed.get("texts") != texts:
+        _indexed.update(texts=texts, index=matching.Index(texts))
+    return _indexed["index"]
+
+
 def load(force: bool = False) -> dict:
     if not force and _cache["data"] and time.time() - _cache["at"] < CACHE_SECONDS:
         return _cache["data"]
@@ -133,6 +141,7 @@ def load(force: bool = False) -> dict:
     nums = person_numbers(base_p)
     for pid, p in data["people"].items():
         p["no"] = nums.get(pid)
+    data["index"] = _index({pid: p["search_text"] for pid, p in data["people"].items() if not p.get("is_deceased")})
     data["by_no"] = {p["no"]: pid for pid, p in data["people"].items() if p.get("no")}
     _cache.update(at=time.time(), data=data)
     return data
@@ -405,13 +414,15 @@ def _passes(p: dict, h: dict, f: dict) -> bool:
             return False
     if f.get("edu"):
         e = "" if "education" in hide else f"{p.get('education') or ''} {p.get('education_detail') or ''}".lower()
-        if f["edu"].lower() not in e:
+        if not matching.match(e, f["edu"]):
             return False
     return True
 
 
 def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: dict | None = None,
            filters: dict | None = None):
+    """(people, profession word or None). People found only through a similar spelling come last, marked "likely"."""
+    q = matching.clean(q)   # Gujarati digits work like 0-9
     # "#12" or a short number finds person number 12
     m = re.fullmatch(r"\s*#?\s*(\d{1,4})\s*", q or "")
     if m:
@@ -423,9 +434,13 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
     if len(digits) > 10:
         digits = digits[-10:]
     term = None if digits else find_term(q)
-    tokens = [] if term or digits else [t for t in q.strip().lower().split() if t][:6]
-    out, how = [], {}
     by_occ = term or professions.BY_CODE.get((filters or {}).get("occ", ""))
+    tokens = [] if term or digits else matching.query_words(q)
+    # "doctor rajkot": an occupation inside a longer search looks at people's own work, the rest at names and places
+    work = {t: o for t in tokens if (o := find_term(t))} if len(tokens) > 1 else {}
+    index = data["index"]
+    found = index.search(" ".join(t for t in tokens if t not in work))
+    out, how, likely = [], {}, set()
     for p in data["people"].values():
         if p.get("is_deceased"):
             continue
@@ -444,22 +459,18 @@ def search(data: dict, q: str = "", place: str = "", surname: str = "", viewer: 
             if not professions.matches(p, term, hidden_fields(p)):
                 continue
         else:
-            text = p.get("search_text", "")
-            ok = True
-            for tok in tokens:
-                forms = {tok, loose_key(tok)} if _is_latin(tok) else {tok}
-                if not any(f and f in text for f in forms):
-                    ok = False
-                    break
-            if not ok:
+            hit = found.get(p["id"], 0)
+            if not hit or not all(t in index.words[p["id"]] or professions.matches(p, o, hidden_fields(p)) for t, o in work.items()):
                 continue
+            if hit == matching.LIKELY:
+                likely.add(p["id"])
         if by_occ:
             how[p["id"]] = professions.matches(p, by_occ, hidden_fields(p))
         out.append(p)
-    # people who do this work come before people who only have the degree
-    out.sort(key=lambda p: (how.get(p["id"]) == "studies", p.get("household_id", ""), int(p.get("member_no") or 99)))
-    return [{**person_out(data, p, viewer), **({"matched_by": how[p["id"]]} if how.get(p["id"]) else {})}
-            for p in out[:MAX_RESULTS]], by_occ
+    # sure matches first, then people who do this work before people who only have the degree
+    out.sort(key=lambda p: (p["id"] in likely, how.get(p["id"]) == "studies", p.get("household_id", ""), int(p.get("member_no") or 99)))
+    return [{**person_out(data, p, viewer), **({"matched_by": how[p["id"]]} if how.get(p["id"]) else {}),
+             **({"likely": True} if p["id"] in likely else {})} for p in out[:MAX_RESULTS]], by_occ
 
 
 # --- routes --------------------------------------------------------------------------------------

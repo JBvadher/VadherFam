@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRequireMember } from "@/lib/useMember";
-import { Card, Heading, inputCls, Spinner, Title } from "@/components/ui";
+import { Card, Heading, Spinner, Title } from "@/components/ui";
+import { SearchInput } from "@/components/SearchBar";
+import { rank } from "@/lib/match";
 import { bi, pick, useLang } from "@/lib/lang";
 import { adminDuties, FEATURES } from "@/lib/features";
 
@@ -77,14 +79,14 @@ export default function FaqPage() {
     [f.why, ...f.how, f.responsibility ?? ""].filter(Boolean).map((t) => pick(t, lang)).join(" "),
   ]);
   const all = [...QA, ...fromFeatures];
-  const needle = q.trim().toLowerCase();
-  const shown = all.filter(([, qq, a]) => !needle || `${qq} ${a}`.toLowerCase().includes(needle));
+  const needle = q.trim();
+  const shown = rank(all, ([, qq, a]) => `${qq} ${a}`, needle).map((r) => r.row);
   const topics = Object.keys(TOPICS).filter((t) => shown.some(([tt]) => tt === t));
 
   return (
     <div className="space-y-5">
       <Title gu="પ્રશ્નો અને નિયમો" en="FAQ & rules" sub="How the directory works, who can do what, and what we expect of everyone." />
-      <input className={inputCls} value={q} onChange={(e) => setQ(e.target.value)} placeholder="પ્રશ્ન શોધો (દા.ત. પાસવર્ડ, OTP, લગ્ન) · Search questions (e.g. password, OTP, matrimony)" />
+      <SearchInput value={q} onChange={setQ} placeholder="પ્રશ્ન શોધો (દા.ત. પાસવર્ડ, OTP, લગ્ન) · Search questions (e.g. password, OTP, matrimony)" />
       {topics.length === 0 && <p className="text-center text-muted">{bi("કોઈ પ્રશ્ન મળ્યો નહીં. સૂચન પેટીમાં પૂછો. · No question found. Ask in the Suggestion box.")}</p>}
       {topics.map((t) => (
         <Card key={t}>

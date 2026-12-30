@@ -17,6 +17,11 @@ export function SearchInput({ value, onChange, className = "", ...p }: Omit<Reac
   );
 }
 
+/** Marks a result found through a similar spelling, not exactly what was typed. */
+export function LikelyTag() {
+  return <span className="mb-1 inline-block rounded-full bg-gold-100 px-2 py-0.5 text-xs font-semibold text-gold-700 ring-1 ring-gold-300">≈ {bi("મળતી જોડણી · Similar spelling")}</span>;
+}
+
 /** The small "Clear all" at the top of a search: resets the words and every filter. Shows only when there is something to clear. */
 export function ClearAll({ show, onClear }: { show: boolean; onClear: () => void }) {
   return (

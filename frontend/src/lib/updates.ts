@@ -18,6 +18,16 @@ export const UPDATES: Update[] = [
   },
   {
     date: "2026-12-30",
+    title: "વધુ સમજદાર શોધ · Smarter search",
+    why: "નામની જોડણી અલગ હોય તો પણ વ્યક્તિ મળે. · So you find people even when a name is spelled differently.",
+    items: [
+      "મળતી જોડણી પણ બતાવે: Hemant, Himant, Haimant કે હેમંત. · Similar spellings show as likely matches: Hemant, Himant or Haimant.",
+      "દરેક શોધ ગુજરાતી અને અંગ્રેજી બંનેમાં ચાલે છે. · Every search works in both Gujarati and English.",
+      "ફિલ્ટરમાં લખીને શોધો, અને ‘બધું સાફ કરો’ બટનથી ફરી શરૂ કરો. · Type to find a choice in any filter, and start again with ‘Clear all’.",
+    ],
+  },
+  {
+    date: "2026-12-30",
     title: "નવું વંશવૃક્ષ · A new clan tree",
     why: "દરેક શાખા સાચી રીતે જોડાય અને તપાસવું સહેલું બને. · So every branch is joined correctly, and checking it is easy.",
     items: [

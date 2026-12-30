@@ -12,7 +12,7 @@ import re
 from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
-from . import business, common, directory
+from . import business, common, directory, matching
 
 KINDS = {
     "news": {"condolence", "wedding", "birth", "achievement", "other"},
@@ -96,13 +96,14 @@ def route_list(event: dict, member: dict) -> dict:
             continue
         if row.get("paused"):
             continue
-        if city and city not in (row.get("city") or "").lower():
+        if city and not matching.match(row.get("city"), city):
             continue
         if person and person not in business.owners_of(row):
             continue
-        if text and text not in " ".join(str(row.get(k) or "") for k in ("title", "body", "org", "trade", "sub")).lower():
-            continue
         out.append(_out(d, row, member))
+    if text:
+        out = [{**r, "likely": likely} for r, likely in matching.rank(out, lambda r: " ".join(
+            str(r.get(k) or "") for k in ("title", "body", "org", "trade", "sub", "city", "by")), text)]
     if kind == "event":  # upcoming soonest first, then past events newest first
         today = common.now_utc().date().isoformat()
         upcoming = sorted((r for r in out if (r.get("date") or "") >= today), key=lambda r: r.get("date") or "")
