@@ -17,6 +17,17 @@ export const UPDATES: Update[] = [
   },
   {
     date: "2026-12-30",
+    title: "નવું વંશવૃક્ષ · A new clan tree",
+    why: "દરેક શાખા સાચી રીતે જોડાય અને તપાસવું સહેલું બને. · So every branch is joined correctly, and checking it is easy.",
+    items: [
+      "કોઈ પણ વ્યક્તિને ખેંચીને જોડી શકાય, ફોન પર પણ; સંતાન, ભાઈ-બહેન કે પતિ-પત્ની તરીકે. સભ્યોનું સૂચન એડમિન તપાસે છે. · Anyone can be dragged and linked, on phones too: as a child, brother or sister, or wife or husband. Members' suggestions are checked by an admin.",
+      "રહેઠાણ અને વતન પ્રમાણે ફિલ્ટર. · Filters for where people live and their native village.",
+      "પરિવારથી બીજે રહેતા લોકો ગામ-શહેરના નામ સાથે ટપકાંવાળા ખાનામાં દેખાય છે. · People living away from the family show in a dotted box with the place name.",
+      "આખું વૃક્ષ કોષ્ટક રૂપે જોવાનું બટન. · A button to see the whole tree as a table.",
+    ],
+  },
+  {
+    date: "2026-12-30",
     title: "430 નવા પરિવાર ઉમેરાયા · 430 new families added",
     why: "ડાભી, ગોહિલ, સિંધવ, ચાવડા, રાઠોડ, ખેર, ડોડ, ડોડીયા અને બીજા પરિવારો પણ હવે એક જ નિર્દેશિકામાં. · Dabhi, Gohil, Sindhav, Chavda, Rathod, Kher, Dod, Dodiya and other families are now in the same directory.",
     items: [
