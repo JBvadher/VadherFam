@@ -120,3 +120,52 @@ html[data-lang="en"] .title-en {
 .ftree > ul {
   padding-top: 0;
 }
+
+/* Dragging people in the clan tree (components/tree/useTreeDrag.ts) */
+.tree-can-drag {
+  cursor: grab;
+}
+.tree-grip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 2px 5px 6px;
+  color: #a8a29e;
+  line-height: 1;
+  font-size: 14px;
+  touch-action: none; /* a finger here drags the box; anywhere else it scrolls the page */
+  user-select: none;
+}
+@media (pointer: coarse) {
+  .tree-grip {
+    padding: 8px 8px 14px;
+    font-size: 18px;
+  }
+}
+.tree-dragging,
+.tree-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.tree-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3000;
+  max-width: 14rem;
+  pointer-events: none;
+  border-radius: 0.5rem;
+  background: var(--color-maroon-700);
+  color: #fff;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.drop-ok {
+  box-shadow: 0 0 0 4px #16a34a !important;
+  opacity: 1 !important;
+}
+.drop-no {
+  box-shadow: 0 0 0 4px #a8a29e !important;
+}
