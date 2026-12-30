@@ -618,3 +618,37 @@ def test_help_review_refuses_a_stale_write(api):
     first, second = helpreq._get(hid), helpreq._get(hid)
     assert helpreq._save({**first, "note_a": 1}) is True
     assert helpreq._save({**second, "note_b": 1}) is False
+
+
+def test_adding_a_new_list_never_touches_what_is_there(api, monkeypatch):
+    api_mod, sent = api
+    import boto3
+    import import_directory as imp
+    from handlers import directory
+    t = boto3.resource("dynamodb", region_name="ap-south-1").Table("TestDirectory")
+    def person(pid, hid, no, name, rel, rel_en, g, birth, kind, status, extra=None):
+        return [pid, hid, no, name, *name.split(), rel, rel_en, g, birth, kind, "8", status, "", "સર", "", "New list", extra or {}]
+    new = {
+        "households": [["N-01", "New list", 1, "01", "", 2, "સર", "ઘર નં. ૧, કામરેજ, સુરત.", "", "ખેતી", "98000 00001, 98000 00077", ""],
+                       ["N-02", "New list", 1, "02", "", 1, "ભુપગઢ", "બસ સ્ટેન્ડ, કુવાડવા રોડ, ભુપગઢ. (હાલ : આણંદ)", "", "", "", ""]],
+        "people": [person("N-01-01", "N-01", 1, "ચાવડા નવલબેન દેવભાઈ", "પોતે", "Self (head)", "F", "1950", "year only", "widow"),
+                   person("N-01-02", "N-01", 2, "ચાવડા અજભાઈ દેવભાઈ", "પુત્ર", "Son", "M", "1-1-1990", "check", "પરણિત", {"is_deceased": True}),
+                   person("N-02-01", "N-02", 1, "વાઢેર જયભાઈ દેવભાઈ", "પોતે", "Self (head)", "M", "-", "not given", "")],
+    }
+    items = imp.build_items(new, [], [])
+    before = imp.scan(t)
+    imp.add_new(t, items, apply=False)
+    assert imp.scan(t) == before
+    imp.add_new(t, items, apply=True, before_write=lambda n, live: imp.number_people(n, live, "TestApp", None, "ap-south-1"))
+    rows = {(i["pk"], i["sk"]): i for i in imp.scan(t)}
+    assert all(rows[(i["pk"], i["sk"])] == i for i in before)          # nothing old changed
+    assert rows[("PHONE#919800000001", "PHONE")]["household_id"] == "T-01"   # the number stays with its family
+    assert rows[("PHONE#919800000077", "PHONE")]["household_id"] == "N-01"
+    d = directory.load(force=True)
+    assert len(d["by_no"]) == 6
+    assert (d["households"]["N-01"]["residence_place_id"], d["households"]["N-01"]["native_place_id"]) == ("kamrej", "sar")
+    assert d["households"]["N-02"]["residence_place_id"] == "anand"
+    assert d["people"]["N-01-01"]["marital_status"] == "widowed"
+    assert d["people"]["N-01-02"]["is_deceased"] and "birth_year" not in d["people"]["N-01-02"]
+    with pytest.raises(SystemExit):                                    # a second run stops instead of overwriting
+        imp.add_new(t, items, apply=True)
