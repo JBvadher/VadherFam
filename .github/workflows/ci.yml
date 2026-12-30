@@ -34,6 +34,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx eslint .
+      - run: npm test
       - run: npm run build
         env:
           NEXT_PUBLIC_API_URL: https://example.invalid
